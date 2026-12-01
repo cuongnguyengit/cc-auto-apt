@@ -150,3 +150,25 @@ GitHub Actions could not start this release due to account billing/spending limi
 ## Go 1.5.3: Windows unattended tasks without console windows
 
 Windows tasks use the GUI-subsystem `cc-auto-background.exe` launcher; unattended PowerShell and warmup Claude subprocesses use no-console flags. Upgrade the complete Windows archive. Existing disabled tasks stay disabled; task triggers/principals and warmup configuration are preserved. Unrelated tunnel tasks are not changed or enabled. Native Windows tests include a real isolated scheduled tick asserting zero console handle and disabled-task migration. Linux tests passed in Docker. macOS is cross-built for this patch; GitHub-hosted CI remained blocked by billing limits.
+
+## Desktop 2.0 preview (Windows / Ubuntu / macOS)
+
+Native EN/VI GUI with tray, account/quota views, managed sessions, routing guide, warm-up and diagnostics. CLI stable remains 1.5.3.
+
+[Downloads and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.5).
+
+Ubuntu 24.04+ amd64, after adding this APT archive:
+
+```sh
+sudo apt update
+sudo apt install cc-auto-desktop
+cc-auto-desktop
+```
+
+macOS 15+ (Intel and Apple Silicon):
+
+```sh
+brew install --cask cuongnguyengit/tap/cc-auto-desktop@preview
+```
+
+The Mac app is ad-hoc signed, not Apple-notarized. Windows portable ZIP is available in Releases; unsigned MSIX is for Partner Center, not direct installation. Store certification status is separate from the GitHub release. Claude Code CLI is installed separately. Configure matching CLI integrations in GUI Settings. Existing full-install profiles are reused; legacy manual-only Store LocalState profiles are not automatically merged.
