@@ -155,7 +155,7 @@ Windows tasks use the GUI-subsystem `cc-auto-background.exe` launcher; unattende
 
 Native EN/VI GUI with tray, account/quota views, managed sessions, routing guide, warm-up and diagnostics. CLI stable remains 1.5.3.
 
-[Downloads and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.7).
+[Downloads and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.8).
 
 Ubuntu 24.04+ amd64, after adding this APT archive:
 
@@ -180,3 +180,7 @@ The tray and CLI share one background backend and the same profiles/settings. Re
 ## Desktop preview.7: idle session authentication
 
 Updates account assignments and authoritative OAuth credentials in idle managed sessions without a blocking prompt hook. Reopen the existing conversation once after upgrading to load the new wrapper. No profile deletion or new conversation is required. Native Windows CLI 2.1.271 mock-provider tests verified A → B → B-rotated in the same process; all four native build jobs passed.
+
+## Desktop preview.8: leave exhausted accounts before the next turn
+
+Fixes retaining a quota-exhausted account when the global assignment lags, is missing or stale despite a fresh eligible alternative. Respects pin/pause and active/background turns. No prompt gate, HTTP on the prompt path or automatic prompt replay. Reopen existing conversations once after upgrading the wrapper. This quota-routing patch does not establish a fix for all OAuth refresh failures.
