@@ -155,7 +155,7 @@ Windows tasks use the GUI-subsystem `cc-auto-background.exe` launcher; unattende
 
 Native EN/VI GUI with tray, account/quota views, managed sessions, routing guide, warm-up and diagnostics. CLI stable remains 1.5.3.
 
-[Downloads and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.8).
+[Downloads and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.9).
 
 Ubuntu 24.04+ amd64, after adding this APT archive:
 
@@ -184,3 +184,9 @@ Updates account assignments and authoritative OAuth credentials in idle managed 
 ## Desktop preview.8: leave exhausted accounts before the next turn
 
 Fixes retaining a quota-exhausted account when the global assignment lags, is missing or stale despite a fresh eligible alternative. Respects pin/pause and active/background turns. No prompt gate, HTTP on the prompt path or automatic prompt replay. Reopen existing conversations once after upgrading the wrapper. This quota-routing patch does not establish a fix for all OAuth refresh failures.
+
+## Desktop preview.9: guarded routing Agent
+
+Opt-in Claude Haiku observation and auto-apply with an explicitly selected execution account. The Agent tab compares proposals with the existing router using compact quota/account diagrams. The core rechecks quota and session guards, queues intent, and publishes credentials only at a verified safe boundary. The flow distinguishes queued requests from actual helper acknowledgements. Older conversations need one reopen to load matching version 3 helpers.
+
+Haiku analyses consume quota. Credentials, email, project/title and conversation content are excluded from the Agent prompt. See [privacy details](docs/privacy.md). Auto-apply is an explicit opt-in; existing observation settings stay in observation mode. Configure matching integrations in GUI Settings after upgrading.
