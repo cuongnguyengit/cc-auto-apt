@@ -155,7 +155,7 @@ Windows tasks use the GUI-subsystem `cc-auto-background.exe` launcher; unattende
 
 Native EN/VI GUI with tray, account/quota views, managed sessions, routing guide, warm-up and diagnostics. CLI stable remains 1.5.3.
 
-[Downloads and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.9).
+[Downloads and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.10).
 
 Ubuntu 24.04+ amd64, after adding this APT archive:
 
@@ -190,3 +190,13 @@ Fixes retaining a quota-exhausted account when the global assignment lags, is mi
 Opt-in Claude Haiku observation and auto-apply with an explicitly selected execution account. The Agent tab compares proposals with the existing router using compact quota/account diagrams. The core rechecks quota and session guards, queues intent, and publishes credentials only at a verified safe boundary. The flow distinguishes queued requests from actual helper acknowledgements. Older conversations need one reopen to load matching version 3 helpers.
 
 Haiku analyses consume quota. Credentials, email, project/title and conversation content are excluded from the Agent prompt. See [privacy details](docs/privacy.md). Auto-apply is an explicit opt-in; existing observation settings stay in observation mode. Configure matching integrations in GUI Settings after upgrading.
+
+## Desktop preview.10: proactive Agent, inbox and timelines
+
+Agent can analyze routing pressure and account/session health automatically while CC Auto is running, including in the tray. The selected Haiku account, budget, cooldown and safe-boundary guards remain enforced. Pins, pause and sign-in are respected. Regular routing continues independently when inference is unavailable.
+
+The Notifications tab supports info, alerts, confirmations, single/multiple choices and questions. Validated repair actions are checked again before resolution. Answers stay local unless you explicitly choose Send to Agent. Native banners show a generic count and depend on OS support/permission; full interaction stays in the local inbox. Session timelines show actual queue, idle, credential synchronization and acknowledgement events.
+
+Ubuntu desktop upgrade: `sudo apt update && sudo apt install --only-upgrade cc-auto-desktop`.
+Mac desktop upgrade: `brew update && brew upgrade --cask cuongnguyengit/tap/cc-auto-desktop@preview`.
+Windows: replace the complete portable bundle or install the Store update after Microsoft certification. Configure matching helpers in Settings and reopen existing managed processes once. Profiles are preserved. Stable standalone CLI remains 1.5.3. Native CI is not full interactive Mac/Linux hardware acceptance; Mac binaries are ad-hoc signed, not notarized.

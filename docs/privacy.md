@@ -32,6 +32,17 @@ quota. Observation mode only compares proposals; optional auto-apply rechecks
 quota and queues supported session switches for a safe boundary. Disable Agent
 in its tab to stop automatic analyses.
 
+Local notifications and their answers are stored in the manager root. Free-text
+answers are not automatically included in model requests. If you explicitly
+choose Send to Agent, that answer and the associated Agent question are included
+in a subsequent analysis sent to Anthropic through your selected Haiku account.
+Do not include credentials or other secrets in answers you choose to share.
+Native desktop banners contain a generic count, with full content shown inside
+CC Auto. Native notifications require available OS notification support and
+permission; local inbox and tray remain available without it. Session timelines
+retain locally recorded transition metadata and receipt timestamps, not prompt
+or response text. The optional MCP interface is local stdio, not a network server.
+
 Use `cc-auto-profile remove <profile>` to remove a named profile and its local
 sign-in data. Windows removes the app's local package data on uninstall. Shared
 Claude Code data remains in the original configuration directory. Sign out
@@ -43,4 +54,4 @@ task, usage hooks and editor and shell integration. Full setup profiles and
 backups stay in the manager root until you remove them.
 
 For questions, use the project issue tracker. Please keep credentials and
-session data out of public issues. [CC Auto support](https://github.com/cuongnguyengit/cc-auto/issues)
+session data out of public issues. [CC Auto support](https://github.com/cuongnguyengit/cc-auto-apt/issues)
