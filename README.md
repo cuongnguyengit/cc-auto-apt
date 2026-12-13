@@ -155,7 +155,7 @@ Windows tasks use the GUI-subsystem `cc-auto-background.exe` launcher; unattende
 
 Native EN/VI GUI with tray, account/quota views, managed sessions, routing guide, warm-up and diagnostics. CLI stable remains 1.5.3.
 
-[Downloads and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.11).
+[Downloads and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.12).
 
 Ubuntu 24.04+ amd64, after adding this APT archive:
 
@@ -206,3 +206,14 @@ Windows: replace the complete portable bundle or install the Store update after 
 Notifications show work you actually need to do: sign in again, release a pinned account, or refresh older integrations. Routing Agent no longer asks for routine routing confirmations. Related tasks are grouped by project and session title. Live updates preserve scroll and expanded details. Session timelines open at the newest activity with the current account and last recorded switch; repeated technical events and older history are collapsed.
 
 Windows, Linux amd64 and both Mac architectures are available from the desktop download link above. Ubuntu: `sudo apt update && sudo apt install cc-auto-desktop`. Mac: `brew update && brew upgrade --cask cuongnguyengit/tap/cc-auto-desktop@preview`. Profiles and settings are preserved. Windows Store MSIX 2.0.8.0 is submitted for certification; publication follows Microsoft approval.
+
+## Desktop preview.12: Windows/Linux Agent dashboard and continuous triggers
+
+Windows amd64 and Ubuntu 24.04+ amd64 now provide preview.12. Agent shows its purpose, current sessions, real switch outcomes and local diagnostics first; settings/token costs/raw comparisons are collapsed. Event/periodic triggers, retry backoff, duplicate protection, durable token accounting and fixed dialog close controls are included. Daily attempt limit 0 explicitly removes the cap; saved positive caps are retained. Agent inference still consumes quota.
+
+Ubuntu: `sudo apt update && sudo apt install cc-auto-desktop`.
+Windows: use the full portable ZIP from [preview.12](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.12), or update from Microsoft Store after certification of MSIX 2.0.9.0.
+
+**macOS GUI remains preview.11**, including the Homebrew desktop cask. No native Mac runner is currently available; old binaries have not been relabeled. [Mac Intel and Apple Silicon downloads](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.11) remain available.
+
+This release was built locally at the publisher's request while GitHub Actions budget is exhausted. Windows GUI/MakeAppx, Linux Go tests/Debian/Xvfb single-instance checks and 32 frontend tests passed locally; hosted/native Mac checks did not run. Profiles/settings are preserved. Stable standalone CLI remains 1.5.3.
