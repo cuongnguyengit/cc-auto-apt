@@ -155,7 +155,7 @@ Windows tasks use the GUI-subsystem `cc-auto-background.exe` launcher; unattende
 
 Native EN/VI GUI with tray, account/quota views, managed sessions, routing guide, warm-up and diagnostics. CLI stable remains 1.5.3.
 
-[Downloads and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.10).
+[Downloads and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.11).
 
 Ubuntu 24.04+ amd64, after adding this APT archive:
 
@@ -200,3 +200,9 @@ The Notifications tab supports info, alerts, confirmations, single/multiple choi
 Ubuntu desktop upgrade: `sudo apt update && sudo apt install --only-upgrade cc-auto-desktop`.
 Mac desktop upgrade: `brew update && brew upgrade --cask cuongnguyengit/tap/cc-auto-desktop@preview`.
 Windows: replace the complete portable bundle or install the Store update after Microsoft certification. Configure matching helpers in Settings and reopen existing managed processes once. Profiles are preserved. Stable standalone CLI remains 1.5.3. Native CI is not full interactive Mac/Linux hardware acceptance; Mac binaries are ad-hoc signed, not notarized.
+
+## Desktop preview.11: actionable tasks and recent session activity
+
+Notifications show work you actually need to do: sign in again, release a pinned account, or refresh older integrations. Routing Agent no longer asks for routine routing confirmations. Related tasks are grouped by project and session title. Live updates preserve scroll and expanded details. Session timelines open at the newest activity with the current account and last recorded switch; repeated technical events and older history are collapsed.
+
+Windows, Linux amd64 and both Mac architectures are available from the desktop download link above. Ubuntu: `sudo apt update && sudo apt install cc-auto-desktop`. Mac: `brew update && brew upgrade --cask cuongnguyengit/tap/cc-auto-desktop@preview`. Profiles and settings are preserved. Windows Store MSIX 2.0.8.0 is submitted for certification; publication follows Microsoft approval.
