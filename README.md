@@ -237,3 +237,23 @@ sudo apt install --only-upgrade cc-auto-desktop
 The final version should be `2.0.0-preview.13`. Reopen the existing conversation once to load the new wrapper and remove cached legacy hook settings. No profile/history deletion or routine new login is required. Unknown-owner lock directories are not deleted automatically; this does not guarantee repair of a genuinely invalidated refresh token.
 
 Local Ubuntu Go/race tests, installation/migration, Debian reinstall and Xvfb GUI/single-instance checks passed. Hosted CI did not start because of Actions budget. Windows and macOS channels remain unchanged; see BUILDINFO.json for validation limits.
+
+## Ubuntu hotfix preview.14: abandoned OAuth lock
+
+[Preview.14 downloads and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.14) are available for Ubuntu 24.04+ amd64 only. If a wrapper was killed (for example by a VS Code reload) while holding a profile refresh lock, preview.13 waited 30 seconds and exited with `credential initialization did not complete before startup deadline`. Preview.14 reclaims lock directories whose holder stopped heartbeating for 20 seconds, under a guard lock so concurrent launchers cannot remove each other's fresh lock. Live holders are never taken over.
+
+Update and rerun setup as the user who runs Claude (only APT uses sudo):
+
+```sh
+sudo apt update
+sudo apt install --only-upgrade cc-auto-desktop
+/usr/lib/cc-auto-desktop/cc-auto install \
+  --root "$HOME/.claude-accounts" \
+  --source /usr/lib/cc-auto-desktop \
+  --system-package
+"$HOME/.local/bin/cc-account" --version
+```
+
+The final version should be `2.0.0-preview.14`; then reload VS Code. No profile/history deletion is required. This does not repair a refresh token that was actually revoked.
+
+Local Ubuntu race tests, a packaged end-to-end abandoned-lock launch, and a Debian upgrade from preview.13 with setup passed. Hosted CI is not claimed. Windows and macOS channels remain unchanged; see BUILDINFO.json for validation limits.
