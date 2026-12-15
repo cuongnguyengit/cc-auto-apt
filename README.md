@@ -280,3 +280,24 @@ sudo apt install --only-upgrade cc-auto-desktop
 ```
 
 Reload VS Code/open a new terminal once after upgrading companions. See [upgrade details and validation](docs/native-session-binding-hotfix.vi.md). The CLI-only stable package is still 1.5.3; this fix is in `cc-auto-desktop`.
+
+## Desktop preview.18 — refined desktop theme and Doctor
+
+[Preview.18 downloads](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.18) provide Windows amd64, Ubuntu 24.04+ amd64 and macOS 15+ Intel/Apple Silicon packages. The interface uses warm terracotta accents, charcoal/cream themes, compact corners and fewer nested frames. Doctor separates excluded unsigned accounts and inactive recovery history from actionable faults. Native routing and bounded recovery from preview.17 are included.
+
+Ubuntu:
+
+```sh
+sudo apt update
+sudo apt install --only-upgrade cc-auto-desktop
+/usr/lib/cc-auto-desktop/cc-auto install --root "$HOME/.claude-accounts" --source /usr/lib/cc-auto-desktop --system-package
+```
+
+macOS:
+
+```sh
+brew update
+brew upgrade --cask cuongnguyengit/tap/cc-auto-desktop@preview
+```
+
+After updating matching helpers, reopen managed Terminal / VS Code processes once. Existing profiles and conversation history are retained. The new Microsoft Store MSIX 2.0.15.0 is submitted in Submission 17; availability follows Microsoft certification. Mac packages are ad-hoc signed. See release BUILDINFO.json for validation scope.
