@@ -180,6 +180,26 @@ Description: CC Auto desktop account manager and quota router
 
 Package: cc-auto-desktop
 Architecture: amd64
+Version: 2.0.0~preview.19-1
+Priority: optional
+Section: utils
+Maintainer: Nguyen Manh Cuong <cuongnguyengit@users.noreply.github.com>
+Depends: libc6 (>= 2.39), libgtk-4-1 (>= 4.14), libwebkitgtk-6.0-4 (>= 2.44), libx11-6
+Recommends: apparmor (>= 4.0)
+Filename: pool/cc-auto-desktop_2.0.0-preview.19-1_amd64.deb
+Size: 7416862
+MD5sum: 01ad1e984127b8a125922425193bdfee
+SHA1: 64f4286c9b62d893b784bb6cd18112af92b531f4
+SHA256: 4965b76c6804c036c3854d23e5d1297d7a8d86bf3cc04b110b2c319b18156984
+SHA512: 4cbb57e826cebff837479bc8c8997d2190b1df3cf3f4e05ba60293dc97fc4736db70fc63b6433126c1c973077891a019dd968924c5b6eb1ff6acfbfeef4ae073
+Homepage: https://github.com/cuongnguyengit/cc-auto-apt
+Description: CC Auto desktop account manager and quota router
+ Native Go GUI with EN/VI, tray, account quota views, routing visualization,
+ safe-boundary controls, warm-up scheduling and diagnostics.
+ Includes matching CLI companions. Configure integrations from the GUI.
+
+Package: cc-auto-desktop
+Architecture: amd64
 Version: 2.0.0~preview.5-1
 Priority: optional
 Section: utils
