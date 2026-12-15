@@ -35,7 +35,10 @@ jobs:
       matrix:
         include: ${{ fromJSON(inputs.only_arch == 'amd64' && '[{"runner":"macos-15-intel","arch":"amd64","npm_arch":"x64"}]' || inputs.only_arch == 'arm64' && '[{"runner":"macos-15","arch":"arm64","npm_arch":"arm64"}]' || '[{"runner":"macos-15","arch":"arm64","npm_arch":"arm64"},{"runner":"macos-15-intel","arch":"amd64","npm_arch":"x64"}]') }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    # The strict 22-case native regression gate (was a 5-case loop) adds real wall-clock
+    # time, worst on a cold macos-15-intel runner; 60 is the agreed ceiling, not a
+    # blind bump -- retune from real run durations rather than raising it further.
+    timeout-minutes: 60
     env:
       RELEASE_TAG: ${{ inputs.release_tag }}
       SOURCE_COMMIT: ${{ inputs.source_commit }}
@@ -140,14 +143,103 @@ jobs:
             security unlock-keychain -p cc-auto-fake-only "$keychain" || exit "$?"
             security default-keychain -d user -s "$keychain" || exit "$?"
             security list-keychains -d user -s "$keychain" || exit "$?"
-            for mode in --tool-before-failure --cancel-after-failure --auth-failure --all-accounts-fail --resume-without-original; do
-              "$RUNNER_TEMP/crypto/bin/python" scripts/probe-session-auth-windows.py --helper desktop/out/cc-account --claude dist/native-cli/package/claude "$mode" --output "dist/desktop-evidence/macos-$ARCH-native$mode.json" || exit "$?"
+            go test -c -o "$RUNNER_TEMP/router.test" ./internal/router || exit "$?"
+            # --timeout 150s: cold-Intel headroom across the full strict native
+            # regression gate (script default is 90s/scenario); retune from real
+            # run timing, not to mask a hang -- the job-level timeout above is the
+            # real backstop. No --baseline and no --scenario filter: every
+            # scenario in scripts/run-native-regressions.py's SCENARIOS table
+            # runs, with no exemption for scenarios marked baseline_known_fail
+            # (strict mode ignores that marker by design).
+            if ! "$RUNNER_TEMP/crypto/bin/python" scripts/run-native-regressions.py \
+              --helper desktop/out/cc-account --claude dist/native-cli/package/claude \
+              --go-test-helper "$RUNNER_TEMP/router.test" --timeout 150 \
+              --output "dist/desktop-evidence/native-regressions-$ARCH"; then
+              regressions_rc=$?
+            else
+              regressions_rc=0
+            fi
+            # run-native-regressions.py's own stdout is a one-line-per-scenario
+            # summary, never the full per-case JSON or a crashing probe's
+            # captured stdout/stderr -- those were never printed or written
+            # anywhere else, so without this dump they would be silently lost
+            # when the runner is torn down, failure or not. This happens inside
+            # the redirected subshell, so it only ever reaches the AES-GCM
+            # encrypted build log below, never the plaintext Actions log.
+            echo '--- full native regression evidence (private; encrypted-log only) ---'
+            for f in "dist/desktop-evidence/native-regressions-$ARCH"/*.json "dist/desktop-evidence/native-regressions-$ARCH"/*.md; do
+              test -f "$f" || continue
+              echo "== $f =="
+              cat "$f"
             done
+            if test "$regressions_rc" != 0; then exit "$regressions_rc"; fi
+            NATIVE_VERSION=$(dist/native-cli/package/claude --version)
+            NATIVE_VERSION="$NATIVE_VERSION" "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
+          import importlib.util,json,os
+          from pathlib import Path
+          arch=os.environ['ARCH']
+          summary_path=Path('dist/desktop-evidence/native-regressions-'+arch+'/summary.json')
+          if not summary_path.is_file():
+           print('native acceptance HARD-FAIL: missing '+str(summary_path));raise SystemExit(1)
+          summary=json.loads(summary_path.read_text())
+          # Authoritative scenario table, imported (never executed as __main__,
+          # so main() never runs) rather than hardcoding a count here: if
+          # Integration Claude adds/removes scenarios, this check tracks it
+          # instead of silently accepting a stale expectation.
+          spec=importlib.util.spec_from_file_location('run_native_regressions','scripts/run-native-regressions.py')
+          module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+          expected=set(module.SCENARIOS)
+          results=summary.get('results') or []
+          actual={r.get('name') for r in results}
+          recomputed_passed=sum(1 for r in results if r.get('passed') is True and r.get('status')=='ok')
+          # Fail closed: every clause must be independently true. In particular,
+          # scenario_count==passed_count==0 (e.g. an empty/missing results list
+          # from an early crash) must NOT read as "all passed" -- expected_nonempty
+          # and names_match_table both catch that vacuous case explicitly.
+          checks={
+           'mode_is_strict':summary.get('mode')=='strict-release-gate',
+           'expected_nonempty':bool(expected),
+           'names_match_table':actual==expected,
+           'results_len_matches_scenario_count':len(results)==summary.get('scenario_count'),
+           'scenario_count_matches_table':summary.get('scenario_count')==len(expected),
+           'passed_count_matches_recount':summary.get('passed_count')==recomputed_passed,
+           'every_case_ok_and_passed':all(r.get('status')=='ok' and r.get('passed') is True for r in results),
+           'script_reported_no_failed':not summary.get('failed'),
+          }
+          all_passed=all(checks.values())
+          if not all_passed:
+           print('native acceptance HARD-FAIL; checks='+json.dumps(checks))
+           print('expected scenario names: '+json.dumps(sorted(expected)))
+           print('actual scenario names:   '+json.dumps(sorted(actual)))
+          # Redacted on purpose: only commit/platform/arch/native-version/case
+          # labels+status/counts. No command lines, no absolute private-source
+          # paths, no probe stdout/observation payloads -- those were already
+          # dumped above into the encrypted build log, never into this plain,
+          # publicly-uploaded file.
+          acceptance={
+           'source_commit':os.environ['SOURCE_COMMIT'],
+           'platform':'macos','arch':arch,
+           'native_version':os.environ.get('NATIVE_VERSION','').strip(),
+           'mode':summary.get('mode'),
+           'scenario_count':summary.get('scenario_count'),
+           'passed_count':summary.get('passed_count'),
+           'all_passed':all_passed,
+           'cases':[{'name':r.get('name'),'status':r.get('status')} for r in results],
+          }
+          Path('dist/desktop-evidence/native-acceptance-'+arch+'.json').write_text(json.dumps(acceptance,indent=2)+'\n',encoding='utf-8')
+          raise SystemExit(0 if all_passed else 1)
+          PY
+            if test "$?" != 0; then exit 1; fi
           ) >>"$log" 2>&1; then
             echo '::error::Native routing validation failed; details will be encrypted in the draft release.'
             exit 1
           fi
           echo '::notice::phase: native CLI and isolated fake Keychain routing cases passed'
+          python3 - <<'PY'
+          import json,os
+          data=json.loads(open('private-source/dist/desktop-evidence/native-acceptance-'+os.environ['ARCH']+'.json',encoding='utf-8').read())
+          print('::notice::native acceptance: %d/%d cases passed (macos/%s)'%(data['passed_count'],data['scenario_count'],data['arch']))
+          PY
       - name: Upload verified packages and redacted evidence
         if: ${{ !inputs.probe_only }}
         env:
@@ -155,11 +247,35 @@ jobs:
         run: |
           cd private-source
           gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" dist/desktop-release/*
-          for file in dist/desktop-evidence/macos*.json; do
-            name=$(basename "$file" .json)
-            cp "$file" "$RUNNER_TEMP/$name-$ARCH.json"
-            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/$name-$ARCH.json"
-          done
+          # Packaged GUI/LaunchAgent acceptance (scripts/ci/desktop-macos.py) is a
+          # separate release gate from the native OAuth/routing regressions below,
+          # and is retained here, not dropped -- the "Native tests and packages"
+          # step already fails the job if its status isn't "passed", so reaching
+          # this point means it did. Explicit property allowlist, not a blind
+          # re-upload of the raw file: no local temp-dir paths (TemporaryDirectory
+          # names), nothing beyond what's listed here.
+          gui="dist/desktop-evidence/macos-acceptance.json"
+          if test -f "$gui"; then
+            GUI_OUT="$RUNNER_TEMP/macos-acceptance-$ARCH.json" "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
+          import json,os
+          report=json.loads(open('dist/desktop-evidence/macos-acceptance.json',encoding='utf-8').read())
+          allowed={k:report[k] for k in ('status','platform','architecture','scope','archiveSHA256','checks') if k in report}
+          if 'error' in report:allowed['error']=str(report['error'])[:500]
+          if allowed.get('status')!='passed':raise SystemExit('refusing to publish a non-passed GUI acceptance report')
+          open(os.environ['GUI_OUT'],'w',encoding='utf-8').write(json.dumps(allowed,indent=2)+'\n')
+          PY
+            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/macos-acceptance-$ARCH.json"
+          fi
+          # Only the redacted native-acceptance file is a public asset for the
+          # regression gate. The full per-scenario probe evidence and
+          # run-native-regressions.py's own summary.json (which embeds absolute
+          # private-source paths in its helper/claude fields) stay out of the
+          # draft; they were already dumped into the encrypted build log.
+          acceptance="dist/desktop-evidence/native-acceptance-$ARCH.json"
+          if test -f "$acceptance"; then
+            cp "$acceptance" "$RUNNER_TEMP/native-acceptance-$ARCH.json"
+            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/native-acceptance-$ARCH.json"
+          fi
           echo '::notice::phase: uploaded verified packages and redacted evidence'
       - name: Encrypt build log
         if: always()
