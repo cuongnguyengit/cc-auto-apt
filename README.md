@@ -1,5 +1,45 @@
 # CC Auto APT archive
 
+## Desktop preview.20: native routing and OAuth recovery hotfix (verified)
+
+Fixes six native-routing/OAuth bugs — duplicate OAuth refresh, mid-request
+account switches, lost 429 recovery state, an incorrect auth-only Busy
+status, cancellation-unaware manager locks, and macOS Keychain backoff —
+plus four more fixes found during final verification: a production race in
+credential projection, a one-use proof that reuses a genuinely later OAuth
+renewal instead of spending a second grant, an upgrade barrier so an
+already-running older helper can't overwrite the canonical refresh token,
+and a fix so a protected session that repairs its own token is actually
+woken to continue. This project owns both this APT archive and the
+Homebrew tap; the separate stable CLI-only channel (`cc-auto`, `1.5.3`) is
+unaffected — only the desktop preview package (`cc-auto-desktop`) gets this
+fix. MSIX package version is `2.0.19.0`. All 128 native regression checks
+pass across all four platforms (Windows, Linux, macOS Intel, macOS Apple
+Silicon). See the
+[release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.20)
+for downloads. This build has been submitted to the Microsoft Store
+(Submission 19) and is currently **in certification**; it will publish
+automatically once certification completes — submission does not mean
+approved or live, so check the Store listing for current availability.
+GitHub, this APT archive and the Homebrew tap are each a separate release
+channel: check the one you use for whether preview.20 is actually available
+there before relying on it.
+
+Upgrading on Ubuntu looks like:
+
+```sh
+sudo apt update
+sudo apt install --only-upgrade cc-auto-desktop
+/usr/lib/cc-auto-desktop/cc-auto install --root "$HOME/.claude-accounts" --source /usr/lib/cc-auto-desktop --system-package
+```
+
+Run the `cc-auto install` line as your normal user, not with `sudo`. On
+every platform, a **one-time** GUI restart plus a VS Code "Reload Window" /
+new terminal is required afterward so the already-running managed wrapper
+and native client both start fresh under the new build; existing profiles,
+data and preferences are preserved. macOS 15+ (Intel and Apple Silicon)
+builds are ad-hoc signed, not notarized by Apple — there is no Gatekeeper
+bypass.
 
 Kho APT của dự án cung cấp gói `cc-auto` bản Go cho amd64 và arm64.
 Chạy lệnh dưới đây từ tài khoản sẽ sử dụng Claude Code:
