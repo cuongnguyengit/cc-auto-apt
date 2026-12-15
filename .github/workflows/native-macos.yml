@@ -253,29 +253,17 @@ jobs:
 
           MODULE.run_one = _progress_run_one
 
-          # Explicit full-table enumeration, not a subset filter: every
-          # SCENARIOS key is passed as its own --scenario flag so main()
-          # uses this exact list instead of its default `sorted(SCENARIOS)`
-          # fallback -- only the run ORDER changes, never the set. The eight
-          # grant-ownership-* cases currently fail on a broken fixture
-          # Keychain-expiry fallback (tracked separately, not fixed here)
-          # and sort alphabetically after several ~40s-per-case passing
-          # scenarios, so without this reorder a real failure there is only
-          # discovered several minutes in. Moving them first means a bad
-          # fixture is caught by the very first case. grant-ownership-slow-
-          # provider goes before its grant-ownership-* siblings because a
-          # real strict run (Intel, run 49629389043) hung/failed there
-          # specifically -- surfacing that exact case first gives the
-          # fastest signal while it's being fixed upstream. Every other name
-          # keeps its original alphabetical order. The assert guards against
-          # this ever silently dropping or duplicating a scenario if the
-          # table changes.
+          # Run the slow protected-identity case first after its failure in
+          # Intel run 49656086434, then the previously failing slow-provider
+          # case. Only order changes: every scenario still runs exactly once.
           GRANT_PREFIX = 'grant-ownership-'
-          FIRST_CASE = 'grant-ownership-slow-provider'
+          FIRST_CASE = 'grant-ownership-slow-protected'
+          SECOND_CASE = 'grant-ownership-slow-provider'
           ALL_NAMES = sorted(MODULE.SCENARIOS)
           PRIORITY_NAMES = (
               [n for n in ALL_NAMES if n == FIRST_CASE]
-              + [n for n in ALL_NAMES if n.startswith(GRANT_PREFIX) and n != FIRST_CASE]
+              + [n for n in ALL_NAMES if n == SECOND_CASE]
+              + [n for n in ALL_NAMES if n.startswith(GRANT_PREFIX) and n not in (FIRST_CASE, SECOND_CASE)]
               + [n for n in ALL_NAMES if not n.startswith(GRANT_PREFIX)]
           )
           assert sorted(PRIORITY_NAMES) == ALL_NAMES and len(set(PRIORITY_NAMES)) == len(ALL_NAMES), (
