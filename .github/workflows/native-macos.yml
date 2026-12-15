@@ -144,7 +144,142 @@ jobs:
       - name: Native account routing with fake credentials
         run: |
           set -eu
+          exec 3>&1
           log="$RUNNER_TEMP/private-build.log"
+          # Thin, non-editing wrapper around scripts/run-native-regressions.py:
+          # it imports that script's SCENARIOS/run_one/main (never executes it as
+          # __main__, never changes a line of it) and monkeypatches run_one and
+          # subprocess.run so each case's label, pass/fail, exit code and elapsed
+          # time reach fd 3 -- duplicated from this step's real stdout above,
+          # which bypasses the `>>"$log"` redirection below, so only these
+          # sanitized per-case lines become public. Every captured probe
+          # stdout/stderr line, and the full result on a failing/crashing case,
+          # is printed to the wrapper's own stdout instead, which stays inside
+          # this subshell and therefore only ever reaches the private encrypted
+          # log (previously that probe output was captured but never printed
+          # anywhere, making a hang or crash there undebuggable). On the first
+          # failing or timed-out case the wrapper raises SystemExit(1)
+          # immediately rather than letting the remaining cases run, so a hang
+          # fails fast instead of burning the rest of the 150s-per-case budget;
+          # the fail-closed summary.json acceptance check further below is
+          # unaffected, since a fast-failed run simply never reaches the point
+          # where main() writes that file, and is treated as a hard failure.
+          cat >"$RUNNER_TEMP/native-progress-wrapper.py" <<'WRAPPER'
+          import importlib.util
+          import os
+          import re
+          import sys
+          import time
+
+          NOTICE_FD = os.fdopen(3, 'w', closefd=False)
+
+
+          def notice(message):
+              NOTICE_FD.write(message + '\n')
+              NOTICE_FD.flush()
+
+
+          SPEC = importlib.util.spec_from_file_location(
+              'run_native_regressions', 'scripts/run-native-regressions.py')
+          MODULE = importlib.util.module_from_spec(SPEC)
+          SPEC.loader.exec_module(MODULE)
+
+          # Defense in depth for the public fd-3 channel: only ever echo a
+          # case label that is both a real entry in the imported SCENARIOS
+          # table and matches this conservative charset. Nothing else about a
+          # case (its flags, description, command, observation, or any path)
+          # is ever eligible to reach notice().
+          SAFE_LABEL_RE = re.compile(r'^[a-z0-9][a-z0-9-]{0,63}$')
+
+
+          def _safe_label(name):
+              if name in MODULE.SCENARIOS and SAFE_LABEL_RE.match(name):
+                  return name
+              return '<redacted-unexpected-case-name>'
+
+
+          ORIG_SUBPROCESS_RUN = MODULE.subprocess.run
+
+
+          def _recording_run(*args, **kwargs):
+              try:
+                  proc = ORIG_SUBPROCESS_RUN(*args, **kwargs)
+              except MODULE.subprocess.TimeoutExpired as exc:
+                  print('--- probe stdout/stderr (timed out) ---')
+                  print(exc.stdout or '')
+                  print(exc.stderr or '')
+                  sys.stdout.flush()
+                  raise
+              print('--- probe stdout ---')
+              print(proc.stdout or '')
+              print('--- probe stderr ---')
+              print(proc.stderr or '')
+              sys.stdout.flush()
+              return proc
+
+
+          MODULE.subprocess.run = _recording_run
+
+          ORIG_RUN_ONE = MODULE.run_one
+          TOTAL_CASES = len(MODULE.SCENARIOS)
+          CASE_INDEX = {'n': 0}
+
+
+          def _progress_run_one(probe, helper, claude, name, flags, timeout, evidence_dir):
+              label = _safe_label(name)
+              CASE_INDEX['n'] += 1
+              index = CASE_INDEX['n']
+              notice('[native-case] START %d/%d %s' % (index, TOTAL_CASES, label))
+              start = time.monotonic()
+              try:
+                  result = ORIG_RUN_ONE(probe, helper, claude, name, flags, timeout, evidence_dir)
+              except Exception as exc:
+                  elapsed = time.monotonic() - start
+                  print('FATAL in case %r after %.1fs: %r' % (name, elapsed, exc))
+                  sys.stdout.flush()
+                  notice('[native-case] DONE  %d/%d %s FAIL exit=CRASH %.1fs' % (index, TOTAL_CASES, label, elapsed))
+                  notice('[native-case] FAIL-FAST: stopping after first failure (%s)' % label)
+                  raise SystemExit(1)
+              status = 'PASS' if result.get('exit_code') == 0 else 'FAIL'
+              notice('[native-case] DONE  %d/%d %s %s exit=%s %.1fs' % (
+                  index, TOTAL_CASES, label, status, result.get('exit_code'), result.get('elapsed_s')))
+              if status != 'PASS':
+                  print('FAIL-FAST: case %r failed; result=%r' % (name, result))
+                  sys.stdout.flush()
+                  notice('[native-case] FAIL-FAST: stopping after first failure (%s)' % label)
+                  raise SystemExit(1)
+              return result
+
+
+          MODULE.run_one = _progress_run_one
+
+          # Explicit full-table enumeration, not a subset filter: every
+          # SCENARIOS key is passed as its own --scenario flag so main()
+          # uses this exact list instead of its default `sorted(SCENARIOS)`
+          # fallback -- only the run ORDER changes, never the set. The eight
+          # grant-ownership-* cases currently fail on a broken fixture
+          # Keychain-expiry fallback (tracked separately, not fixed here)
+          # and sort alphabetically after several ~40s-per-case passing
+          # scenarios, so without this reorder a real failure there is only
+          # discovered several minutes in. Moving them first means a bad
+          # fixture is caught by the very first case. Every other name keeps
+          # its original alphabetical order. The assert guards against this
+          # ever silently dropping or duplicating a scenario if the table
+          # changes.
+          GRANT_PREFIX = 'grant-ownership-'
+          ALL_NAMES = sorted(MODULE.SCENARIOS)
+          PRIORITY_NAMES = (
+              [n for n in ALL_NAMES if n.startswith(GRANT_PREFIX)]
+              + [n for n in ALL_NAMES if not n.startswith(GRANT_PREFIX)]
+          )
+          assert sorted(PRIORITY_NAMES) == ALL_NAMES and len(set(PRIORITY_NAMES)) == len(ALL_NAMES), (
+              'native-progress-wrapper: reordered scenario list must cover '
+              'the full SCENARIOS table exactly once')
+          for _name in PRIORITY_NAMES:
+              sys.argv += ['--scenario', _name]
+
+          raise SystemExit(MODULE.main())
+          WRAPPER
           if ! (
             cd private-source
             if test "$PROBE_ONLY" = true; then
@@ -177,25 +312,42 @@ jobs:
             # --timeout 150s: cold-Intel headroom across the full strict native
             # regression gate (script default is 90s/scenario); retune from real
             # run timing, not to mask a hang -- the job-level timeout above is the
-            # real backstop. No --baseline and no --scenario filter: every
-            # scenario in scripts/run-native-regressions.py's SCENARIOS table
-            # runs, with no exemption for scenarios marked baseline_known_fail
-            # (strict mode ignores that marker by design).
-            if ! "$RUNNER_TEMP/crypto/bin/python" scripts/run-native-regressions.py \
+            # real backstop. No --baseline: every scenario in scripts/run-native-
+            # regressions.py's SCENARIOS table runs, with no exemption for
+            # scenarios marked baseline_known_fail (strict mode ignores that
+            # marker by design). The wrapper itself now adds one --scenario flag
+            # per table entry (see the wrapper source above) purely to reorder
+            # execution -- that is still every scenario, asserted exactly once,
+            # never a subset.
+            #
+            # No `!` here: `if ! cmd; then rc=$?` is wrong -- inside that `then`
+            # branch $? is the exit status of the negated condition itself (always
+            # 0, since negation is why `then` was taken), not cmd's real status,
+            # so a failing cmd silently set regressions_rc=0. It went unnoticed
+            # because the summary.json acceptance check further below used to
+            # independently fail closed on any real failure anyway (main() always
+            # ran every scenario before writing that file). Now that the wrapper
+            # fails fast and can exit before summary.json is ever written, this
+            # rc must be captured correctly so the dump+exit below fires on the
+            # wrapper's actual exit code instead of falling through to a generic
+            # "missing summary.json" failure.
+            if "$RUNNER_TEMP/crypto/bin/python" "$RUNNER_TEMP/native-progress-wrapper.py" \
               --helper desktop/out/cc-account --claude dist/native-cli/package/claude \
               --go-test-helper "$RUNNER_TEMP/router.test" --timeout 150 \
               --output "dist/desktop-evidence/native-regressions-$ARCH"; then
-              regressions_rc=$?
-            else
               regressions_rc=0
+            else
+              regressions_rc=$?
             fi
-            # run-native-regressions.py's own stdout is a one-line-per-scenario
-            # summary, never the full per-case JSON or a crashing probe's
-            # captured stdout/stderr -- those were never printed or written
-            # anywhere else, so without this dump they would be silently lost
-            # when the runner is torn down, failure or not. This happens inside
-            # the redirected subshell, so it only ever reaches the AES-GCM
-            # encrypted build log below, never the plaintext Actions log.
+            # The wrapper (above) already mirrored sanitized per-case progress to
+            # fd 3 as each scenario ran. What follows here is unchanged: neither
+            # the per-case JSON files nor a crashing probe's captured
+            # stdout/stderr (now printed by the wrapper, previously discarded)
+            # go anywhere but this redirected subshell, so without this dump
+            # they would be silently lost when the runner is torn down, failure
+            # or not. This happens inside the redirected subshell, so it only
+            # ever reaches the AES-GCM encrypted build log below, never the
+            # plaintext Actions log.
             echo '--- full native regression evidence (private; encrypted-log only) ---'
             for f in "dist/desktop-evidence/native-regressions-$ARCH"/*.json "dist/desktop-evidence/native-regressions-$ARCH"/*.md; do
               test -f "$f" || continue
