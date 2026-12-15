@@ -1,32 +1,14 @@
-# Native session identity hotfix — preview.16
+# Hotfix 2.0.0-preview.17
 
-Claude Code mới có thể từ chối tiếp tục hội thoại khi account/organization thay đổi. Đồng bộ credential thành công không chứng minh native chấp nhận request tiếp theo.
+Khôi phục tự động chuyển tài khoản cho các tiến trình Claude Code được CC Auto quản lý, qua cơ chế native `--allow-account-switch`. Không proxy, không sửa transcript/thinking và không thêm UserPromptSubmit hook.
 
 ## Hành vi
 
-- Mặc định giữ account của tiến trình đã mở, vẫn cập nhật token mới của cùng account. Quota routing vẫn chọn account cho phiên mới.
-- Agent, thao tác đổi thủ công, recovery và đồng bộ định kỳ cùng chịu chốt danh tính. Không thêm hook chặn prompt.
-- Với `--resume <UUID>` / `-r <UUID>`, đọc bản ghi native `session-owner` và đối chiếu cả accountUUID/organizationUUID để khôi phục account gốc trước khi chạy. Không sửa transcript.
-- Nếu không có bản ghi owner, không đoán account; kiểm tra native của Claude vẫn áp dụng. Chưa tự giải account cho tên phiên, picker hoặc `--continue`. Các bản sao owner mâu thuẫn bị từ chối.
-
-## Đổi account trong phiên
-
-[Changelog chính thức của Claude](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) công bố cờ `--allow-account-switch`. CC Auto kiểm tra `--help` của đúng executable trước khi thêm cờ. Bản không hỗ trợ giữ account hiện tại. Không đặt biến tắt dialog toàn cục.
-
-Chọn rõ các profile được phép nhận lịch sử, ví dụ:
-
-```sh
-cc-account session-routing allow --profiles work,personal --acknowledge-history-transfer
-cc-account session-routing status
-```
-
-Lịch sử trước đó có thể được gửi dưới account đích và quản trị viên organization đó có thể đọc được. Lệnh trên ghi xác nhận theo phạm vi profile và áp dụng cho tiến trình quản lý mới. Nâng cấp không tự bật. Cờ native người dùng truyền trực tiếp được giữ nguyên, áp dụng pool của tiến trình đó.
-
-```sh
-cc-account session-routing disable
-```
-
-Thu hồi chính sách ngăn các lần đổi tiếp theo của tiến trình dùng chính sách này. Tiến trình được chạy trực tiếp với cờ native riêng không dùng chính sách chung.
+- Mặc định tự động dùng pool tài khoản đã cấu hình; giữ nguyên lựa chọn tắt hoặc giới hạn pool đã lưu. `cc-account session-routing auto` bật lại chế độ tự động cho các tiến trình quản lý mới.
+- Chuyển tài khoản tại ranh giới request an toàn. Khi native báo lỗi quota/auth, StopFailure asyncRewake chuẩn bị tài khoản thay thế rồi đánh thức native tiếp tục; tối đa hai lần phục hồi cho một lượt. Không yêu cầu người dùng gõ continue hay mở lại bằng --resume sau mỗi lần swap. Thông báo lỗi đầu tiên vẫn có thể hiện trước khi phục hồi.
+- Tôn trọng pin, pause, pool được phép và thao tác Interrupt/cancel; không lặp vô hạn khi hết tài khoản phù hợp.
+- Đồng bộ token đã được native refresh trước khi tái sử dụng refresh token cũ. macOS đồng bộ Keychain cùng credential cache riêng của tiến trình để native nhận thay đổi. Cache có quyền 0600 và được xóa khi tiến trình thoát bình thường; crash có thể để lại trạng thái riêng phục vụ recovery. Profile Keychain chuẩn không bị tự động chuyển thành file plaintext.
+- Giữ profile, lịch sử, quota policy, warm-up và tính năng GUI hiện có. Chuyển sang account khác có thể gửi lịch sử hội thoại đến organization của account đó.
 
 ## Cập nhật Ubuntu
 
@@ -34,13 +16,26 @@ Thu hồi chính sách ngăn các lần đổi tiếp theo của tiến trình d
 sudo apt update
 sudo apt install --only-upgrade cc-auto-desktop
 /usr/lib/cc-auto-desktop/cc-auto install --root "$HOME/.claude-accounts" --source /usr/lib/cc-auto-desktop --system-package
-cc-account --version
+"$HOME/.local/bin/cc-account" session-routing auto
+"$HOME/.local/bin/cc-account" --version
 ```
 
-Chạy setup bằng user thường, rồi mở lại tiến trình VS Code/terminal một lần và tiếp tục hội thoại cũ. Giữ profiles và lịch sử. Nếu cài CLI 1.5.3 song song, setup trên đưa helper Desktop mới vào `~/.local/bin`.
+Chạy setup bằng user thường. Reload Window của VS Code và mở terminal mới một lần sau nâng cấp để thay helper đang chạy. Không cần làm lại sau mỗi lần route. Có thể nạp shell hiện tại bằng `source ~/.config/claude-accounts/accounts.sh`.
 
-## Giới hạn kiểm chứng
+## macOS
 
-Có kiểm thử wrapper với tiến trình giả lập: mặc định A→A, xác nhận A→B, token cùng account đổi vẫn được đồng bộ và PID con giữ nguyên. Kiểm thử phạm vi/thu hồi xác nhận, khôi phục đúng account+organization, transcript không đổi.
+```sh
+brew update
+brew upgrade --cask cuongnguyengit/tap/cc-auto-desktop@preview
+```
 
-Probe native dùng accountUUID/organizationUUID khác nhau và provider giả, không quota thật. Mock chưa tái hiện gate rollout trên dịch vụ thật. Không tuyên bố mọi phiên production đã được sửa, không tự fork/replay lịch sử. Token đã bị nhà cung cấp thu hồi vẫn cần đăng nhập lại. Local proxy chưa được triển khai trong hotfix này.
+Mở CC Auto, cập nhật integrations rồi mở lại tiến trình đang dùng. App được ad-hoc signed, chưa Apple notarization.
+
+## Kiểm chứng và giới hạn
+
+Source sản phẩm: `ef1ab00d867d1feb0bc7c37910e25bbd60c37453`. Windows/Linux tests và Linux race tests; Debian cài đặt, GUI, single-instance; macOS Intel/Apple Silicon native builds, signatures, GUI lifecycle và native Claude 2.1.347 probes. Probe dùng provider giả kiểm tra 429, auth failure, cancel, hết pool, resume mất account gốc, tool chỉ thực thi một lần và token rotation. Linux có kiểm tra PTY thật.
+
+API thật được thử trên Windows với Haiku/Sonnet: đổi account và organization, giữ nguyên session, có thinking và mở lại session thành công. Đây không phải kiểm chứng trực tiếp phiên Ubuntu của người dùng. Không thể tự phục hồi nếu tất cả account đều hết quota, credential bị thu hồi hoặc provider từ chối request vì nguyên nhân khác. Native cũ không có cờ hỗ trợ tiếp tục dùng chế độ bảo vệ danh tính.
+
+Changelog native: https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md
+Hook native: https://code.claude.com/docs/en/hooks

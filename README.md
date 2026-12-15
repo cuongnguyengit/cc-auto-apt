@@ -267,3 +267,16 @@ Windows and Ubuntu downloads are available in [preview.15](https://github.com/cu
 Windows amd64 and Ubuntu 24.04+ amd64 packages are available in [preview.16](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.16). Default sessions preserve their sign-in while same-account OAuth tokens keep updating. Cross-account routing requires scoped history-transfer consent and a supported native Claude flag. Exact UUID resumes can restore the recorded native account/organization without editing transcripts.
 
 See [update commands, opt-in and limits](docs/native-session-binding-hotfix.vi.md). This is not the proposed local proxy and real-provider rolling-gate resolution is not established by mock tests. Mac/Homebrew remain preview.11; the Windows MSIX is packaged, not submitted to Store.
+
+## Native automatic routing hotfix preview.17
+
+The desktop preview restores automatic account routing and bounded native quota/auth recovery on supported Claude Code versions. Saved pin/pause/routing restrictions are respected; `cc-account session-routing auto` restores automatic mode. No UserPromptSubmit blocker, proxy, transcript editing or thinking stripping.
+
+```sh
+sudo apt update
+sudo apt install --only-upgrade cc-auto-desktop
+/usr/lib/cc-auto-desktop/cc-auto install --root "$HOME/.claude-accounts" --source /usr/lib/cc-auto-desktop --system-package
+"$HOME/.local/bin/cc-account" session-routing auto
+```
+
+Reload VS Code/open a new terminal once after upgrading companions. See [upgrade details and validation](docs/native-session-binding-hotfix.vi.md). The CLI-only stable package is still 1.5.3; this fix is in `cc-auto-desktop`.
