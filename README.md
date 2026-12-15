@@ -257,3 +257,7 @@ sudo apt install --only-upgrade cc-auto-desktop
 The final version should be `2.0.0-preview.14`; then reload VS Code. No profile/history deletion is required. This does not repair a refresh token that was actually revoked.
 
 Local Ubuntu race tests, a packaged end-to-end abandoned-lock launch, and a Debian upgrade from preview.13 with setup passed. Hosted CI is not claimed. Windows and macOS channels remain unchanged; see BUILDINFO.json for validation limits.
+
+## Desktop preview.15 — account and session priority levels
+
+Windows and Ubuntu downloads are available in [preview.15](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.15). Account/session levels range from low to ultra; Agent considers eligible levels with quota and safe-boundary guards. Ubuntu users can update `cc-auto-desktop` through APT and rerun the packaged `cc-auto install` command shown in the release notes. Profiles are retained. macOS/Homebrew retain preview.11 because Actions budget blocked native Mac builds. MSIX 2.0.12.0 is prepared; Store Submission 15 is still in certification. See release BUILDINFO.json for local validation scope.
