@@ -26,6 +26,12 @@ on:
         required: false
         type: string
         default: CC_AUTO_NATIVE_BUILD_KEY
+      native_gate:
+        description: Native regression gate (legacy = old 5-case loop, for source predating scripts/run-native-regressions.py; strict = full matrix + Go helper, fail-closed). preview.20+ releases must use strict.
+        required: false
+        type: choice
+        default: legacy
+        options: [legacy, strict]
 permissions:
   contents: write
 jobs:
@@ -46,6 +52,7 @@ jobs:
       ARCH: ${{ matrix.arch }}
       NPM_ARCH: ${{ matrix.npm_arch }}
       PROBE_ONLY: ${{ inputs.probe_only }}
+      NATIVE_GATE: ${{ inputs.native_gate }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -53,6 +60,28 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Enforce native gate for recent releases
+        run: |
+          python3 - <<'PY'
+          import os,re,sys
+          tag=os.environ['RELEASE_TAG']
+          gate=os.environ['NATIVE_GATE']
+          match=re.fullmatch(r'desktop-v\d+\.\d+\.\d+-preview\.(\d+)',tag)
+          if not match:
+              print('::error::release_tag does not match the expected desktop-vX.Y.Z-preview.N format')
+              sys.exit(1)
+          preview=int(match.group(1))
+          # preview.20 is this hotfix's first release; every release at or
+          # after it must use the strict native gate -- legacy stays available
+          # only for in-flight older releases (e.g. preview.19) built from
+          # source that predates scripts/run-native-regressions.py and its Go
+          # fixture. Fail closed here rather than silently falling back to
+          # legacy, so a dispatch can never accidentally downgrade the gate.
+          if preview >= 20 and gate != 'strict':
+              print('::error::native_gate=%r is not allowed for %s (preview.20+ requires native_gate=strict)'%(gate,tag))
+              sys.exit(1)
+          print('::notice::phase: native gate resolved to %r for %s'%(gate,tag))
+          PY
       - name: Build transport dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/crypto"
@@ -143,6 +172,7 @@ jobs:
             security unlock-keychain -p cc-auto-fake-only "$keychain" || exit "$?"
             security default-keychain -d user -s "$keychain" || exit "$?"
             security list-keychains -d user -s "$keychain" || exit "$?"
+            if test "$NATIVE_GATE" = "strict"; then
             go test -c -o "$RUNNER_TEMP/router.test" ./internal/router || exit "$?"
             # --timeout 150s: cold-Intel headroom across the full strict native
             # regression gate (script default is 90s/scenario); retune from real
@@ -230,6 +260,35 @@ jobs:
           raise SystemExit(0 if all_passed else 1)
           PY
             if test "$?" != 0; then exit 1; fi
+            else
+            # Legacy gate: unchanged from the pre-strict release workflow, for
+            # dispatches against source that predates scripts/run-native-
+            # regressions.py and its Go router fixture (e.g. an in-flight older
+            # preview built from older source). Same fail-fast shape as before:
+            # any case failing aborts this subshell immediately via `exit "$?"`,
+            # so reaching the summary write below already means all 5 passed.
+            for mode in --tool-before-failure --cancel-after-failure --auth-failure --all-accounts-fail --resume-without-original; do
+              "$RUNNER_TEMP/crypto/bin/python" scripts/probe-session-auth-windows.py --helper desktop/out/cc-account --claude dist/native-cli/package/claude "$mode" --output "dist/desktop-evidence/macos-$ARCH-native$mode.json" || exit "$?"
+            done
+            NATIVE_VERSION=$(dist/native-cli/package/claude --version)
+            NATIVE_VERSION="$NATIVE_VERSION" "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
+          import json,os
+          from pathlib import Path
+          arch=os.environ['ARCH']
+          cases=['tool-before-failure','cancel-after-failure','auth-failure','all-accounts-fail','resume-without-original']
+          acceptance={
+           'source_commit':os.environ['SOURCE_COMMIT'],
+           'platform':'macos','arch':arch,
+           'native_version':os.environ.get('NATIVE_VERSION','').strip(),
+           'mode':'legacy',
+           'scenario_count':len(cases),
+           'passed_count':len(cases),
+           'all_passed':True,
+           'cases':[{'name':name,'status':'ok'} for name in cases],
+          }
+          Path('dist/desktop-evidence/native-acceptance-'+arch+'.json').write_text(json.dumps(acceptance,indent=2)+'\n',encoding='utf-8')
+          PY
+            fi
           ) >>"$log" 2>&1; then
             echo '::error::Native routing validation failed; details will be encrypted in the draft release.'
             exit 1
