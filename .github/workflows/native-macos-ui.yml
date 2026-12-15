@@ -152,8 +152,8 @@ jobs:
           gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" dist/desktop-release/* --clobber
           for file in dist/desktop-evidence/macos*.json; do
             name=$(basename "$file" .json)
-            cp "$file" "$RUNNER_TEMP/$name-$ARCH.json"
-            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/$name-$ARCH.json"
+            cp "$file" "$RUNNER_TEMP/$name-$ARCH.json" --clobber
+            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/$name-$ARCH.json" --clobber
           done
       - name: Encrypt build log
         if: always()

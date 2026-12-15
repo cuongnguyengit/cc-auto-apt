@@ -1,0 +1,55 @@
+name: Verify UI release publication assets
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify native test gates and recovered publication artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          python3 - <<'PY'
+          import subprocess,json,os,hashlib
+          from pathlib import Path
+          repo=os.environ['GITHUB_REPOSITORY']
+          tag=os.environ['TAG']
+          assert tag=='desktop-v2.0.0-preview.19', 'This recovery gate is scoped to the UI-only release'
+          for run,arch in [('49608178658','arm64'),('49606424327','amd64')]:
+              data=json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/actions/runs/{run}/jobs']))
+              job=next(j for j in data['jobs'] if arch in j['name'])
+              steps={s['name']:s['conclusion'] for s in job['steps']}
+              for name in ['Native tests and packages','Native account routing with fake credentials']:
+                  assert steps[name]=='success',(arch,name,steps[name])
+              print(arch+': native tests, packaging, GUI lifecycle and five routing scenarios passed')
+          subprocess.run(['gh','release','download',tag,'-R',repo,'--pattern','*macos*','--dir','artifacts'],check=True)
+          for arch in ['arm64','amd64']:
+              base=Path('artifacts')
+              acceptance=json.loads((base/('macos-acceptance-'+arch+'.json')).read_text())
+              archive=base/('cc-auto-desktop-2.0.0-preview.19-macos-'+arch+'.tar.gz')
+              digest=hashlib.sha256(archive.read_bytes()).hexdigest()
+              assert acceptance['status']=='passed'
+              assert acceptance['archiveSHA256']==digest
+              assert Path(str(archive)+'.sha256').read_text().split()[0]==digest
+              for mode in ['tool-before-failure','cancel-after-failure','auth-failure','all-accounts-fail','resume-without-original']:
+                  data=json.loads((base/('macos-'+arch+'-native--'+mode+'-'+arch+'.json')).read_text())
+                  assert data['native_pid_unchanged']
+                  if mode in ['tool-before-failure','auth-failure']:
+                      assert data['automatic_result']['error'] is False
+                  elif mode=='cancel-after-failure':
+                      assert data['automatic_result'] is None
+                  elif mode=='all-accounts-fail':
+                      assert data['automatic_result']['error'] is True
+                  else:
+                      assert all(not r['error'] for r in data['responses'])
+              print(arch+': public archive hash, GUI acceptance and scenario reports verified')
+          print('UI_RELEASE_PUBLICATION_GATE_PASS')
+          PY
