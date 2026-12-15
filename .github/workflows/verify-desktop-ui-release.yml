@@ -6,7 +6,7 @@ on:
         required: true
         type: string
 permissions:
-  contents: read
+  contents: write # Required to read a draft release before publication
   actions: read
 jobs:
   verify:
