@@ -1,4 +1,5 @@
 name: Native macOS release packages
+run-name: Native macOS build ${{ inputs.release_tag }} (${{ inputs.only_arch }})
 on:
   workflow_dispatch:
     inputs:
@@ -20,6 +21,11 @@ on:
         type: choice
         default: all
         options: [all, amd64, arm64]
+      build_key_secret:
+        description: Name of the repo secret holding this run's AES-GCM build key
+        required: false
+        type: string
+        default: CC_AUTO_NATIVE_BUILD_KEY
 permissions:
   contents: write
 jobs:
@@ -59,9 +65,10 @@ jobs:
           assert re.fullmatch(r'[0-9a-f]{64}',os.environ['ARCHIVE_SHA256'])
           PY
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern private-source.tar.gz.gcm --dir "$RUNNER_TEMP/encrypted"
+          echo '::notice::phase: downloaded encrypted build input'
       - name: Authenticate and extract private build input
         env:
-          BUILD_KEY: ${{ secrets.CC_AUTO_NATIVE_BUILD_KEY }}
+          BUILD_KEY: ${{ secrets[inputs.build_key_secret] }}
         run: |
           "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
           import os,base64,hashlib,io,tarfile
@@ -74,7 +81,7 @@ jobs:
           target=Path('private-source');target.mkdir()
           with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as archive:archive.extractall(target,filter='data')
           assert 'desktop-v'+(target/'desktop/VERSION').read_text().strip()==os.environ['RELEASE_TAG']
-          print('Authenticated build input extracted')
+          print('::notice::phase: authenticated build input extracted')
           PY
       - uses: actions/setup-go@v6
         with:
@@ -101,7 +108,7 @@ jobs:
             echo '::error::Native validation failed; details will be encrypted in the draft release.'
             exit 1
           fi
-          echo 'Native tests, signed package and packaged GUI lifecycle passed'
+          echo '::notice::phase: native tests, signed package and packaged GUI lifecycle passed'
       - name: Native account routing with fake credentials
         run: |
           set -eu
@@ -140,7 +147,7 @@ jobs:
             echo '::error::Native routing validation failed; details will be encrypted in the draft release.'
             exit 1
           fi
-          echo 'Native CLI and isolated fake Keychain routing cases passed'
+          echo '::notice::phase: native CLI and isolated fake Keychain routing cases passed'
       - name: Upload verified packages and redacted evidence
         if: ${{ !inputs.probe_only }}
         env:
@@ -153,10 +160,11 @@ jobs:
             cp "$file" "$RUNNER_TEMP/$name-$ARCH.json"
             gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/$name-$ARCH.json"
           done
+          echo '::notice::phase: uploaded verified packages and redacted evidence'
       - name: Encrypt build log
         if: always()
         env:
-          BUILD_KEY: ${{ secrets.CC_AUTO_NATIVE_BUILD_KEY }}
+          BUILD_KEY: ${{ secrets[inputs.build_key_secret] }}
         run: |
           "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
           import os,base64
@@ -167,6 +175,7 @@ jobs:
           nonce=os.urandom(12);key=base64.b64decode(os.environ['BUILD_KEY'],validate=True)
           aad=('build-log:'+os.environ['SOURCE_COMMIT']+':'+os.environ['ARCH']).encode()
           (Path(os.environ['RUNNER_TEMP'])/('private-build-log-'+os.environ['ARCH']+'.gcm')).write_bytes(nonce+AESGCM(key).encrypt(nonce,source.read_bytes(),aad))
+          print('::notice::phase: encrypted build log')
           PY
       - name: Upload encrypted log to draft
         if: always()
@@ -174,4 +183,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           file="$RUNNER_TEMP/private-build-log-$ARCH.gcm"
-          if test -f "$file"; then gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$file"; fi
+          if test -f "$file"; then
+            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$file"
+            echo '::notice::phase: uploaded encrypted build log'
+          fi
