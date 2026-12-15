@@ -262,14 +262,20 @@ jobs:
           # and sort alphabetically after several ~40s-per-case passing
           # scenarios, so without this reorder a real failure there is only
           # discovered several minutes in. Moving them first means a bad
-          # fixture is caught by the very first case. Every other name keeps
-          # its original alphabetical order. The assert guards against this
-          # ever silently dropping or duplicating a scenario if the table
-          # changes.
+          # fixture is caught by the very first case. grant-ownership-slow-
+          # provider goes before its grant-ownership-* siblings because a
+          # real strict run (Intel, run 49629389043) hung/failed there
+          # specifically -- surfacing that exact case first gives the
+          # fastest signal while it's being fixed upstream. Every other name
+          # keeps its original alphabetical order. The assert guards against
+          # this ever silently dropping or duplicating a scenario if the
+          # table changes.
           GRANT_PREFIX = 'grant-ownership-'
+          FIRST_CASE = 'grant-ownership-slow-provider'
           ALL_NAMES = sorted(MODULE.SCENARIOS)
           PRIORITY_NAMES = (
-              [n for n in ALL_NAMES if n.startswith(GRANT_PREFIX)]
+              [n for n in ALL_NAMES if n == FIRST_CASE]
+              + [n for n in ALL_NAMES if n.startswith(GRANT_PREFIX) and n != FIRST_CASE]
               + [n for n in ALL_NAMES if not n.startswith(GRANT_PREFIX)]
           )
           assert sorted(PRIORITY_NAMES) == ALL_NAMES and len(set(PRIORITY_NAMES)) == len(ALL_NAMES), (
