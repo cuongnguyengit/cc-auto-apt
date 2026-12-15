@@ -261,3 +261,9 @@ Local Ubuntu race tests, a packaged end-to-end abandoned-lock launch, and a Debi
 ## Desktop preview.15 — account and session priority levels
 
 Windows and Ubuntu downloads are available in [preview.15](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.15). Account/session levels range from low to ultra; Agent considers eligible levels with quota and safe-boundary guards. Ubuntu users can update `cc-auto-desktop` through APT and rerun the packaged `cc-auto install` command shown in the release notes. Profiles are retained. macOS/Homebrew retain preview.11 because Actions budget blocked native Mac builds. MSIX 2.0.12.0 is prepared; Store Submission 15 is still in certification. See release BUILDINFO.json for local validation scope.
+
+## Session identity hotfix preview.16
+
+Windows amd64 and Ubuntu 24.04+ amd64 packages are available in [preview.16](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.16). Default sessions preserve their sign-in while same-account OAuth tokens keep updating. Cross-account routing requires scoped history-transfer consent and a supported native Claude flag. Exact UUID resumes can restore the recorded native account/organization without editing transcripts.
+
+See [update commands, opt-in and limits](docs/native-session-binding-hotfix.vi.md). This is not the proposed local proxy and real-provider rolling-gate resolution is not established by mock tests. Mac/Homebrew remain preview.11; the Windows MSIX is packaged, not submitted to Store.
