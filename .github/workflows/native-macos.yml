@@ -1,0 +1,164 @@
+name: Native macOS release packages
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        required: true
+        type: string
+      source_commit:
+        required: true
+        type: string
+      archive_sha256:
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            npm_arch: arm64
+          - runner: macos-15-intel
+            arch: amd64
+            npm_arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
+      ARCH: ${{ matrix.arch }}
+      NPM_ARCH: ${{ matrix.npm_arch }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build transport dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/crypto"
+          "$RUNNER_TEMP/crypto/bin/pip" install --quiet cryptography==48.0.0
+      - name: Download encrypted build input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os,re
+          assert re.fullmatch(r'desktop-v\d+\.\d+\.\d+-preview\.\d+',os.environ['RELEASE_TAG'])
+          assert re.fullmatch(r'[0-9a-f]{40}',os.environ['SOURCE_COMMIT'])
+          assert re.fullmatch(r'[0-9a-f]{64}',os.environ['ARCHIVE_SHA256'])
+          PY
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern private-source.tar.gz.gcm --dir "$RUNNER_TEMP/encrypted"
+      - name: Authenticate and extract private build input
+        env:
+          BUILD_KEY: ${{ secrets.CC_AUTO_NATIVE_BUILD_KEY }}
+        run: |
+          "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
+          import os,base64,hashlib,io,tarfile
+          from pathlib import Path
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          encrypted=(Path(os.environ['RUNNER_TEMP'])/'encrypted/private-source.tar.gz.gcm').read_bytes()
+          assert hashlib.sha256(encrypted).hexdigest()==os.environ['ARCHIVE_SHA256']
+          key=base64.b64decode(os.environ['BUILD_KEY'],validate=True)
+          data=AESGCM(key).decrypt(encrypted[:12],encrypted[12:],os.environ['SOURCE_COMMIT'].encode())
+          target=Path('private-source');target.mkdir()
+          with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as archive:archive.extractall(target,filter='data')
+          assert 'desktop-v'+(target/'desktop/VERSION').read_text().strip()==os.environ['RELEASE_TAG']
+          print('Authenticated build input extracted')
+          PY
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: private-source/desktop/go.mod
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Native tests and packages
+        id: native
+        run: |
+          set -eu
+          log="$RUNNER_TEMP/private-build.log"
+          if ! (
+            cd private-source
+            go test ./... -timeout 180s
+            (cd desktop && go test ./... && npm ci --no-audit --no-fund && npm test)
+            CC_AUTO_NATIVE_SERVICE_TEST=1 go test ./internal/installstate -run TestNativeMacBackgroundAgentLifecycle -count=1
+            sh scripts/build-desktop.sh "$PWD/desktop/out"
+            python3 scripts/package-desktop.py --bundle desktop/out --out dist/desktop-release --platform macos --arch "$ARCH"
+            python3 scripts/ci/desktop-macos.py
+          ) >"$log" 2>&1; then
+            echo '::error::Native validation failed; details will be encrypted in the draft release.'
+            exit 1
+          fi
+          echo 'Native tests, signed package and packaged GUI lifecycle passed'
+      - name: Native account routing with fake credentials
+        run: |
+          set -eu
+          log="$RUNNER_TEMP/private-build.log"
+          if ! (
+            cd private-source
+            "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
+          import os,json,subprocess,urllib.request,hashlib,base64,tarfile,io
+          from pathlib import Path
+          package='@anthropic-ai/claude-code-darwin-'+os.environ['NPM_ARCH']+'@2.1.347'
+          metadata=json.loads(subprocess.check_output(['npm','view',package,'dist','--json'],text=True))
+          data=urllib.request.urlopen(metadata['tarball'],timeout=60).read()
+          assert 'sha512-'+base64.b64encode(hashlib.sha512(data).digest()).decode()==metadata['integrity']
+          target=Path('dist/native-cli');target.mkdir(parents=True)
+          with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as archive:archive.extractall(target,filter='data')
+          (target/'package/claude').chmod(0o755)
+          PY
+            keychain="$RUNNER_TEMP/cc-auto-fake.keychain-db"
+            old_keychain=$(security default-keychain -d user | tr -d '"')
+            trap 'security default-keychain -d user -s "$old_keychain"; security delete-keychain "$keychain"' EXIT
+            security create-keychain -p cc-auto-fake-only "$keychain"
+            security unlock-keychain -p cc-auto-fake-only "$keychain"
+            security default-keychain -d user -s "$keychain"
+            security list-keychains -d user -s "$keychain"
+            for mode in --tool-before-failure --cancel-after-failure --auth-failure --all-accounts-fail --resume-without-original; do
+              "$RUNNER_TEMP/crypto/bin/python" scripts/probe-session-auth-windows.py --helper desktop/out/cc-account --claude dist/native-cli/package/claude "$mode" --output "dist/desktop-evidence/macos-$ARCH-native$mode.json"
+            done
+          ) >>"$log" 2>&1; then
+            echo '::error::Native routing validation failed; details will be encrypted in the draft release.'
+            exit 1
+          fi
+          echo 'Native CLI and isolated fake Keychain routing cases passed'
+      - name: Upload verified packages and redacted evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd private-source
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" dist/desktop-release/*
+          for file in dist/desktop-evidence/macos*.json; do
+            name=$(basename "$file" .json)
+            cp "$file" "$RUNNER_TEMP/$name-$ARCH.json"
+            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/$name-$ARCH.json"
+          done
+      - name: Encrypt build log
+        if: always()
+        env:
+          BUILD_KEY: ${{ secrets.CC_AUTO_NATIVE_BUILD_KEY }}
+        run: |
+          "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
+          import os,base64
+          from pathlib import Path
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          source=Path(os.environ['RUNNER_TEMP'])/'private-build.log'
+          if not source.exists():raise SystemExit(0)
+          nonce=os.urandom(12);key=base64.b64decode(os.environ['BUILD_KEY'],validate=True)
+          aad=('build-log:'+os.environ['SOURCE_COMMIT']+':'+os.environ['ARCH']).encode()
+          (Path(os.environ['RUNNER_TEMP'])/('private-build-log-'+os.environ['ARCH']+'.gcm')).write_bytes(nonce+AESGCM(key).encrypt(nonce,source.read_bytes(),aad))
+          PY
+      - name: Upload encrypted log to draft
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file="$RUNNER_TEMP/private-build-log-$ARCH.gcm"
+          if test -f "$file"; then gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$file"; fi
