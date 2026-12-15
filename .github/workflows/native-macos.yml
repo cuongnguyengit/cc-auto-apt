@@ -11,6 +11,10 @@ on:
       archive_sha256:
         required: true
         type: string
+      probe_only:
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
@@ -33,6 +37,7 @@ jobs:
       ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
       ARCH: ${{ matrix.arch }}
       NPM_ARCH: ${{ matrix.npm_arch }}
+      PROBE_ONLY: ${{ inputs.probe_only }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -81,17 +86,18 @@ jobs:
           node-version: 22
       - name: Native tests and packages
         id: native
+        if: ${{ !inputs.probe_only }}
         run: |
           set -eu
           log="$RUNNER_TEMP/private-build.log"
           if ! (
             cd private-source
-            go test ./... -timeout 180s
-            (cd desktop && go test ./... && npm ci --no-audit --no-fund && npm test)
-            CC_AUTO_NATIVE_SERVICE_TEST=1 go test ./internal/installstate -run TestNativeMacBackgroundAgentLifecycle -count=1
-            sh scripts/build-desktop.sh "$PWD/desktop/out"
-            python3 scripts/package-desktop.py --bundle desktop/out --out dist/desktop-release --platform macos --arch "$ARCH"
-            python3 scripts/ci/desktop-macos.py
+            go test ./... -timeout 180s || exit "$?"
+            (cd desktop && go test ./... && npm ci --no-audit --no-fund && npm test) || exit "$?"
+            CC_AUTO_NATIVE_SERVICE_TEST=1 go test ./internal/installstate -run TestNativeMacBackgroundAgentLifecycle -count=1 || exit "$?"
+            sh scripts/build-desktop.sh "$PWD/desktop/out" || exit "$?"
+            python3 scripts/package-desktop.py --bundle desktop/out --out dist/desktop-release --platform macos --arch "$ARCH" || exit "$?"
+            python3 scripts/ci/desktop-macos.py || exit "$?"
           ) >"$log" 2>&1; then
             echo '::error::Native validation failed; details will be encrypted in the draft release.'
             exit 1
@@ -103,6 +109,12 @@ jobs:
           log="$RUNNER_TEMP/private-build.log"
           if ! (
             cd private-source
+            if test "$PROBE_ONLY" = true; then
+              go test ./... -timeout 180s || exit "$?"
+              mkdir -p desktop/out dist/desktop-evidence
+              version=$(cat desktop/VERSION)
+              go build -trimpath -ldflags="-s -w -X main.version=$version" -o desktop/out/cc-account ./cmd/cc-account || exit "$?"
+            fi
             "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
           import os,json,subprocess,urllib.request,hashlib,base64,tarfile,io
           from pathlib import Path
@@ -114,15 +126,16 @@ jobs:
           with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as archive:archive.extractall(target,filter='data')
           (target/'package/claude').chmod(0o755)
           PY
+            if test "$?" != 0; then exit 1; fi
             keychain="$RUNNER_TEMP/cc-auto-fake.keychain-db"
-            old_keychain=$(security default-keychain -d user | tr -d '"')
+            old_keychain=$(security default-keychain -d user | python3 -c 'import sys; print(sys.stdin.read().strip().strip(chr(34)))')
             trap 'security default-keychain -d user -s "$old_keychain"; security delete-keychain "$keychain"' EXIT
-            security create-keychain -p cc-auto-fake-only "$keychain"
-            security unlock-keychain -p cc-auto-fake-only "$keychain"
-            security default-keychain -d user -s "$keychain"
-            security list-keychains -d user -s "$keychain"
+            security create-keychain -p cc-auto-fake-only "$keychain" || exit "$?"
+            security unlock-keychain -p cc-auto-fake-only "$keychain" || exit "$?"
+            security default-keychain -d user -s "$keychain" || exit "$?"
+            security list-keychains -d user -s "$keychain" || exit "$?"
             for mode in --tool-before-failure --cancel-after-failure --auth-failure --all-accounts-fail --resume-without-original; do
-              "$RUNNER_TEMP/crypto/bin/python" scripts/probe-session-auth-windows.py --helper desktop/out/cc-account --claude dist/native-cli/package/claude "$mode" --output "dist/desktop-evidence/macos-$ARCH-native$mode.json"
+              "$RUNNER_TEMP/crypto/bin/python" scripts/probe-session-auth-windows.py --helper desktop/out/cc-account --claude dist/native-cli/package/claude "$mode" --output "dist/desktop-evidence/macos-$ARCH-native$mode.json" || exit "$?"
             done
           ) >>"$log" 2>&1; then
             echo '::error::Native routing validation failed; details will be encrypted in the draft release.'
@@ -130,6 +143,7 @@ jobs:
           fi
           echo 'Native CLI and isolated fake Keychain routing cases passed'
       - name: Upload verified packages and redacted evidence
+        if: ${{ !inputs.probe_only }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
