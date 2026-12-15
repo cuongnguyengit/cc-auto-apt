@@ -149,7 +149,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd private-source
-          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" dist/desktop-release/*
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" dist/desktop-release/* --clobber
           for file in dist/desktop-evidence/macos*.json; do
             name=$(basename "$file" .json)
             cp "$file" "$RUNNER_TEMP/$name-$ARCH.json"
@@ -176,4 +176,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           file="$RUNNER_TEMP/private-build-log-$ARCH.gcm"
-          if test -f "$file"; then gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$file"; fi
+          if test -f "$file"; then gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$file" --clobber; fi
