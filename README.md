@@ -1,29 +1,15 @@
 # CC Auto APT archive
 
-## Desktop preview.20: native routing and OAuth recovery hotfix (verified)
+## Desktop preview.21 — responsive smoked-glass sidebar
 
-Fixes six native-routing/OAuth bugs — duplicate OAuth refresh, mid-request
-account switches, lost 429 recovery state, an incorrect auth-only Busy
-status, cancellation-unaware manager locks, and macOS Keychain backoff —
-plus four more fixes found during final verification: a production race in
-credential projection, a one-use proof that reuses a genuinely later OAuth
-renewal instead of spending a second grant, an upgrade barrier so an
-already-running older helper can't overwrite the canonical refresh token,
-and a fix so a protected session that repairs its own token is actually
-woken to continue. This project owns both this APT archive and the
-Homebrew tap; the separate stable CLI-only channel (`cc-auto`, `1.5.3`) is
-unaffected — only the desktop preview package (`cc-auto-desktop`) gets this
-fix. MSIX package version is `2.0.19.0`. All 128 native regression checks
-pass across all four platforms (Windows, Linux, macOS Intel, macOS Apple
-Silicon). See the
-[release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.20)
-for downloads. This build has been submitted to the Microsoft Store
-(Submission 19) and is currently **in certification**; it will publish
-automatically once certification completes — submission does not mean
-approved or live, so check the Store listing for current availability.
-GitHub, this APT archive and the Homebrew tap are each a separate release
-channel: check the one you use for whether preview.20 is actually available
-there before relying on it.
+[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.21)
+for Windows x64, Ubuntu 24.04+ amd64, or macOS 15+ Intel and Apple Silicon.
+Account rows retain focus and scroll position during live updates. Use
+Ctrl+F or ⌘F on Accounts to search. Settings includes a reduced-transparency
+option. This update retains the routing fixes from [preview.20](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.20).
+
+The signed APT package is `cc-auto-desktop` version `2.0.0~preview.21-1`.
+The separate stable CLI package `cc-auto` remains at 1.5.3.
 
 Upgrading on Ubuntu looks like:
 
