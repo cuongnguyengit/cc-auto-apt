@@ -1,13 +1,13 @@
 # CC Auto APT archive
 
-## Desktop preview.24 — Agent diagnostics and policy simulation
+## Desktop preview.25 — Session counts and native icons
 
-[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.24)
+[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.25)
 for Windows x64, Ubuntu 24.04+ amd64, or macOS 15+ Intel and Apple Silicon.
-Inspect routing decisions and Agent performance, check forecast quality
-after a sampling gap and compare policy changes against retained snapshots.
+See open sessions for each account and hover over a count to see busy and idle sessions.
+The desktop, taskbar and tray now share the orange terminal mark. On Mac the menu bar uses a monochrome version.
 
-The signed APT package is `cc-auto-desktop` version `2.0.0~preview.24-1`.
+The signed APT package is `cc-auto-desktop` version `2.0.0~preview.25-1`.
 The separate stable CLI package `cc-auto` remains at 1.5.3.
 
 Upgrading on Ubuntu looks like:
