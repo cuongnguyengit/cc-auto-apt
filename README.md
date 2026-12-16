@@ -1,14 +1,15 @@
 # CC Auto APT archive
 
-## Desktop preview.21 — responsive smoked-glass sidebar
+## Desktop preview.22 — quality measurements
 
-[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.21)
+[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.22)
 for Windows x64, Ubuntu 24.04+ amd64, or macOS 15+ Intel and Apple Silicon.
-Account rows retain focus and scroll position during live updates. Use
-Ctrl+F or ⌘F on Accounts to search. Settings includes a reduced-transparency
-option. This update retains the routing fixes from [preview.20](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.20).
+In **Settings → Diagnostics → Quality measurements**, open the info icons
+for definitions, sample counts and formulas. Compare local switch rate with
+outcome coverage to see how many queued requests have a known result.
+Large histories with no receipts now skip redundant file lookups.
 
-The signed APT package is `cc-auto-desktop` version `2.0.0~preview.21-1`.
+The signed APT package is `cc-auto-desktop` version `2.0.0~preview.22-1`.
 The separate stable CLI package `cc-auto` remains at 1.5.3.
 
 Upgrading on Ubuntu looks like:
