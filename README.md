@@ -1,15 +1,14 @@
 # CC Auto APT archive
 
-## Desktop preview.22 — quality measurements
+## Desktop preview.23 — faster Agent overview
 
-[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.22)
+[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0-preview.23)
 for Windows x64, Ubuntu 24.04+ amd64, or macOS 15+ Intel and Apple Silicon.
-In **Settings → Diagnostics → Quality measurements**, open the info icons
-for definitions, sample counts and formulas. Compare local switch rate with
-outcome coverage to see how many queued requests have a known result.
-Large histories with no receipts now skip redundant file lookups.
+The Agent tab now loads diagrams for the selected run on demand. The EN/VI
+picker and keyboard focus ring fit inside the toolbar in both themes.
+Quality measurements still include formulas and sample counts.
 
-The signed APT package is `cc-auto-desktop` version `2.0.0~preview.22-1`.
+The signed APT package is `cc-auto-desktop` version `2.0.0~preview.23-1`.
 The separate stable CLI package `cc-auto` remains at 1.5.3.
 
 Upgrading on Ubuntu looks like:
