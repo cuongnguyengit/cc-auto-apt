@@ -1,13 +1,14 @@
 # CC Auto APT archive
 
-## Desktop 2.0.1 — Sign-in diagnostics
+## Desktop 2.0.2 — Sign-in hotfix
 
-[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.1)
+[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.2)
 for Windows x64, Ubuntu 24.04+ amd64, or macOS 15+ Intel and Apple Silicon.
-Open **Accounts** to check sign-in health. If a problem recurs, export the
-local JSON report before signing in again to preserve the diagnostic details.
+This hotfix prevents Agent and Warm-up from overwriting sign-in data.
+Restart Desktop after upgrading and check **Accounts → Sign-in health**.
+If renewal information was already lost, sign in again for the affected profiles.
 
-The signed APT package is `cc-auto-desktop` version `2.0.1-1`.
+The signed APT package is `cc-auto-desktop` version `2.0.2-1`.
 The separate stable CLI package `cc-auto` remains at 1.5.3.
 
 Upgrading on Ubuntu looks like:

@@ -1,32 +1,32 @@
 -----BEGIN PGP SIGNED MESSAGE-----
 Hash: SHA512
 
-Date: Thu, 17 Dec 2026 07:13:47 +0000
+Date: Thu, 17 Dec 2026 07:58:15 +0000
 Label: CC Auto
 Origin: CC Auto
 MD5Sum:
- fc0c0b7ec16fd25e0c23b994f78d5582            41365 Packages
- ba91a8aba8b454bef1e2100d4212e66e             8942 Packages.gz
+ 606c63edd49ed602b35bb77ba1b69684            42340 Packages
+ 327051d298a06a05a3c19a16eb047218             9123 Packages.gz
 SHA1:
- b009e807db3eaf482c40e5f30bef909d2545e7c4            41365 Packages
- 8f841d9e5c7e4fcd74402638819f6fccba1507dd             8942 Packages.gz
+ 805e8fe45459050c6a100f7ab0d694213a8c523c            42340 Packages
+ feb5c6726141604e19ca7b2d4830727c192c0156             9123 Packages.gz
 SHA256:
- 9139822b8c962dba4f82e0f9293727a9673e527c1d6bffe78574a020eff317da            41365 Packages
- 584b640f153d8c4e3be5058ccee788bcb06f1d3e1490b1ef35239a358e35dbaa             8942 Packages.gz
+ be2f221bff10a57416da1843f7270e8753fe752024ed587195495309c723d113            42340 Packages
+ 8cc304a270e63db610adcc0d276a3d4d4f4928b09fa1aff80c0620fa1fd4bd84             9123 Packages.gz
 SHA512:
- 4605df295bf4c525a0e36c521c927ff09f6fd29468ae573e92b189cb0cc6edb3b9fb79e5eb8e4b76e2f0106f1bfa15056f3ecfb510e36eaff4fa76cd8af75a0f            41365 Packages
- c6341adc353464ce4a0b88d762f399381304174c6779fe5035c1481ba53be8ad24a6d22bd7045baffdbcb0d0a52cc7e1380dcae0825f5be7011b77ae28dabe1e             8942 Packages.gz
+ 083e2f430c69eaff27522c554612aa7b82b1b446eb1bdb8c851150802c3fc1af0717ec58450f6b2b995fd9e873ddc41361e19fe5503255af978649578e3c5097            42340 Packages
+ 55590bf6c4e4d5d08d2d57753ebcf6fe29e9d5ffc03268369ee34a13682434e0f1242575b8116700728abb7aa9b5e17774ffc025639951b079d88ce25e783dfd             9123 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQGzBAEBCgAdFiEEvV3m5ZRHOcprMYjcudRgjuvB39sFAmsji6sACgkQudRgjuvB
-39uM3gwAhyMN42B6uBiD4lkuA1RtYVHkqnDIhpIr1o+25MatC7wG52geJ3emn1/z
-F2muLVmQzh0Tl7Z9PCaUG8rtKdvllJFgL/XbDyFnz0xKfJZ9YMd66jONSUnksbDR
-Vc4KtMgC/R3Ia+zvca9T33BhneAVBHdzwXKTuazmbAkzZAf+6rOGmHdldl+v2tHk
-oduqu1eV22h8JcnTXVUjOmf+yZcsQbRQSl0HkvGSav51lXmFlMeKTW8AxoaOcwrT
-sXEyGTNYCpAW+nMmTmvhfVi9kIA9vxlNx9VhFDyEYd+TIZXVXqUhCOY20Y+vXyII
-h4KYusvwaq4I8/M51h37+sDpwxghSl+FyCtA3w4iOWHz/e8dclcpSnWQaW5B+1b3
-ierBGrdCunujoa47uLBJaF03FTBPkb5BBViWPAszWUfO9V/CJx84XllhvRmjDLAM
-OEkJ3LTi7FuwxxuOStcfb2GS14D3TI8LZnVCbYswMe8S4ApzztVkvdCyQlFIHkod
-W+2vqB+p
-=LElA
+iQGzBAEBCgAdFiEEvV3m5ZRHOcprMYjcudRgjuvB39sFAmsjlhcACgkQudRgjuvB
+39uG+wv/STHGX5WSytx/Okf+n1r4tPEbNhcdE9mpujFc7iqx1PwQI+Eu9XgiuKw1
+d7tOcXBRYrGmgIWW/64w8fu3IcRnt09h1at5AMDwKpWNiXmpKYCzRNk/Pq0ymt9/
+mYN105pWNFiF3LX9phNtzqQpoJenf6ErqIGnqnTv+m+fsDMHIEe3H3+gDrdkG+Zp
+0XTTY9gXkM0lX3hHitgT5XbUEe40anq7/ug5JmS8l93nCNx1Y9q+v4Dnqtch8mUS
+IqPNRW95oE2Xa9668pmtsrBRw5IBbqV2IDanfItdcvBzRkbbcmMqP8Tdc9zxlRH1
+TCF+ypq8/W7Vrw2haHL0eCtKmKK8nE2e0LlTOeo0ubedTDzidw52FTbc15A7LzI8
+lDaBqKf2TAOcYkqMRX4cueQKZqCi9OObqOJK2o0XGdfPpBHjHuw610XfTmD6gbAy
+kFDVLSpTgA4D/IsWAlXhJLHlEnxNmDkaRowQ6qq4H6N4344JzyDUDevAiq2bP6Ss
+rYMuWqWq
+=+ZQU
 -----END PGP SIGNATURE-----
