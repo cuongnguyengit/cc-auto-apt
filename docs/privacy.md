@@ -21,6 +21,18 @@ using your routing settings. The usage hooks may read local Claude Code session
 files to record token counts, timestamps, profile and model names, and session
 identifiers. That local usage ledger does not store prompt or response text.
 
+Sign-in health reads local sign-in data to check access expiry and the presence
+of renewal information. CC Auto records status changes in `auth-health.json`
+under the manager root, using a hash of the profile name. Records include
+observation times, quota status codes, the observing component and its version.
+The history shows up to 30 days, 128 events per profile and 2,048 in total.
+Older entries are pruned on a subsequent write. When you export a JSON report,
+CC Auto saves it in the location you choose. The report includes the platform
+and uses profile aliases. It omits names, email addresses, identifiers from
+the account provider, file paths, conversations and token values. CC Auto
+does not automatically upload these reports. Exports remain until you remove
+them.
+
 The optional routing Agent uses Claude Code with the selected account and Haiku
 model. When enabled or run manually, it sends Anthropic account/scope aliases,
 quota readings, reset times, priority, routing limits and session busy/pin/pause

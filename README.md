@@ -1,13 +1,13 @@
 # CC Auto APT archive
 
-## Desktop 2.0.0 — System notification switch
+## Desktop 2.0.1 — Sign-in diagnostics
 
-[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.0)
+[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.1)
 for Windows x64, Ubuntu 24.04+ amd64, or macOS 15+ Intel and Apple Silicon.
-Use **Notifications → System notifications** to switch native banners on or off.
-CC Auto remembers your choice. Your inbox, tray count and in-app messages stay available.
+Open **Accounts** to check sign-in health. If a problem recurs, export the
+local JSON report before signing in again to preserve the diagnostic details.
 
-The signed APT package is `cc-auto-desktop` version `2.0.0-1`.
+The signed APT package is `cc-auto-desktop` version `2.0.1-1`.
 The separate stable CLI package `cc-auto` remains at 1.5.3.
 
 Upgrading on Ubuntu looks like:
