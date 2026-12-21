@@ -1,14 +1,17 @@
 # CC Auto APT archive
 
-## Desktop 2.0.4 — Account removal and sign-in health
+## Desktop 2.0.5 — Reopen VS Code conversations with the original account
 
-[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.4)
+[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.5)
 for Windows x64, Ubuntu 24.04+ amd64, or macOS 15+ Intel and Apple Silicon.
-The removal dialog lists sessions using the profile. Removal clears the profile's
-limits and warm-up settings while keeping shared conversations.
-Open **Accounts → Sign-in health** for accounts that need attention and suggested actions.
+When VS Code reopens a conversation by UUID, CC Auto checks the original account
+and organization. New conversations still follow your routing policy.
 
-The signed APT package is `cc-auto-desktop` version `2.0.4-1`.
+Run `cc-account session-routing inspect <UUID>` on the machine running Claude.
+Replace `<UUID>` with the Claude session ID. The result contains only the
+status and, when matched, the local profile name.
+
+The signed APT package is `cc-auto-desktop` version `2.0.5-1`.
 The separate stable CLI package `cc-auto` remains at 1.5.3.
 
 Upgrading on Ubuntu looks like:
