@@ -1,17 +1,19 @@
 # CC Auto APT archive
 
-## Desktop 2.0.5 — Reopen VS Code conversations with the original account
+## Desktop 2.0.6 — Keep the original sign-in after idle in VS Code
 
-[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.5)
+[Get the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.6)
 for Windows x64, Ubuntu 24.04+ amd64, or macOS 15+ Intel and Apple Silicon.
-When VS Code reopens a conversation by UUID, CC Auto checks the original account
-and organization. New conversations still follow your routing policy.
+New and reopened VS Code chats retain their original account and organization
+after idle, quota changes and renewal. CC Auto still selects an eligible
+profile when launching a new chat. Wait for running tasks to finish before
+reloading a window that was already open during the upgrade.
 
 Run `cc-account session-routing inspect <UUID>` on the machine running Claude.
 Replace `<UUID>` with the Claude session ID. The result contains only the
 status and, when matched, the local profile name.
 
-The signed APT package is `cc-auto-desktop` version `2.0.5-1`.
+The signed APT package is `cc-auto-desktop` version `2.0.6-1`.
 The separate stable CLI package `cc-auto` remains at 1.5.3.
 
 Upgrading on Ubuntu looks like:
