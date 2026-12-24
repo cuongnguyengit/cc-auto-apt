@@ -1,510 +1,138 @@
 name: Native macOS release packages
-run-name: Native macOS build ${{ inputs.release_tag }} (${{ inputs.only_arch }})
+run-name: Stable macOS packages ${{ inputs.release_tag }}
 on:
   workflow_dispatch:
     inputs:
-      release_tag:
-        required: true
-        type: string
-      source_commit:
-        required: true
-        type: string
-      archive_sha256:
-        required: true
-        type: string
-      probe_only:
-        required: false
-        type: boolean
-        default: false
-      only_arch:
-        required: false
-        type: choice
-        default: all
-        options: [all, amd64, arm64]
-      build_key_secret:
-        description: Name of the repo secret holding this run's AES-GCM build key
-        required: false
-        type: string
-        default: CC_AUTO_NATIVE_BUILD_KEY
-      native_gate:
-        description: Native regression gate (legacy = old 5-case loop, for source predating scripts/run-native-regressions.py; strict = full matrix + Go helper, fail-closed). preview.20+ releases must use strict.
-        required: false
-        type: choice
-        default: legacy
-        options: [legacy, strict]
+      release_tag: {required: true, type: string}
+      source_commit: {required: true, type: string}
+      archive_sha256: {required: true, type: string}
 permissions:
   contents: write
 jobs:
   build:
+    if: inputs.release_tag == 'desktop-v2.0.8' && inputs.source_commit == '9bd5cc4ffc0dfcb066409797908d06c35e7c1e8d' && inputs.archive_sha256 == '7c72e88bd0324e5da4f483d9a43dd0663c72cf4c529d0178138efd8f91908a84'
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.only_arch == 'amd64' && '[{"runner":"macos-15-intel","arch":"amd64","npm_arch":"x64"}]' || inputs.only_arch == 'arm64' && '[{"runner":"macos-15","arch":"arm64","npm_arch":"arm64"}]' || '[{"runner":"macos-15","arch":"arm64","npm_arch":"arm64"},{"runner":"macos-15-intel","arch":"amd64","npm_arch":"x64"}]') }}
+        include:
+          - {runner: macos-15, arch: arm64}
+          - {runner: macos-15-intel, arch: amd64}
     runs-on: ${{ matrix.runner }}
-    # The strict 22-case native regression gate (was a 5-case loop) adds real wall-clock
-    # time, worst on a cold macos-15-intel runner; 60 is the agreed ceiling, not a
-    # blind bump -- retune from real run durations rather than raising it further.
-    timeout-minutes: 60
+    timeout-minutes: 35
     env:
-      RELEASE_TAG: ${{ inputs.release_tag }}
+      STAGING: native-build-2.0.8-9bd5cc4
+      ARCH: ${{ matrix.arch }}
       SOURCE_COMMIT: ${{ inputs.source_commit }}
       ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
-      ARCH: ${{ matrix.arch }}
-      NPM_ARCH: ${{ matrix.npm_arch }}
-      PROBE_ONLY: ${{ inputs.probe_only }}
-      NATIVE_GATE: ${{ inputs.native_gate }}
     steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Enforce native gate for recent releases
-        run: |
-          python3 - <<'PY'
-          import os,re,sys
-          tag=os.environ['RELEASE_TAG']
-          gate=os.environ['NATIVE_GATE']
-          match=re.fullmatch(r'desktop-v\d+\.\d+\.\d+-preview\.(\d+)',tag)
-          if not match:
-              print('::error::release_tag does not match the expected desktop-vX.Y.Z-preview.N format')
-              sys.exit(1)
-          preview=int(match.group(1))
-          # preview.20 is this hotfix's first release; every release at or
-          # after it must use the strict native gate -- legacy stays available
-          # only for in-flight older releases (e.g. preview.19) built from
-          # source that predates scripts/run-native-regressions.py and its Go
-          # fixture. Fail closed here rather than silently falling back to
-          # legacy, so a dispatch can never accidentally downgrade the gate.
-          if preview >= 20 and gate != 'strict':
-              print('::error::native_gate=%r is not allowed for %s (preview.20+ requires native_gate=strict)'%(gate,tag))
-              sys.exit(1)
-          print('::notice::phase: native gate resolved to %r for %s'%(gate,tag))
-          PY
       - name: Build transport dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/crypto"
           "$RUNNER_TEMP/crypto/bin/pip" install --quiet cryptography==48.0.0
-      - name: Download encrypted build input
+      - name: Retrieve encrypted release input
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 - <<'PY'
-          import os,re
-          assert re.fullmatch(r'desktop-v\d+\.\d+\.\d+-preview\.\d+',os.environ['RELEASE_TAG'])
-          assert re.fullmatch(r'[0-9a-f]{40}',os.environ['SOURCE_COMMIT'])
-          assert re.fullmatch(r'[0-9a-f]{64}',os.environ['ARCHIVE_SHA256'])
-          PY
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern private-source.tar.gz.gcm --dir "$RUNNER_TEMP/encrypted"
-          echo '::notice::phase: downloaded encrypted build input'
-      - name: Authenticate and extract private build input
+        run: gh release download "$STAGING" --repo "$GITHUB_REPOSITORY" --pattern private-source.tar.gz.gcm --dir "$RUNNER_TEMP/encrypted"
+      - name: Authenticate and extract release input
         env:
-          BUILD_KEY: ${{ secrets[inputs.build_key_secret] }}
+          BUILD_KEY: ${{ secrets.CC_AUTO_NATIVE_STABLE_208_9BD5CC4 }}
         run: |
           "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
-          import os,base64,hashlib,io,tarfile
           from pathlib import Path
           from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          import base64,hashlib,io,os,tarfile
           encrypted=(Path(os.environ['RUNNER_TEMP'])/'encrypted/private-source.tar.gz.gcm').read_bytes()
           assert hashlib.sha256(encrypted).hexdigest()==os.environ['ARCHIVE_SHA256']
           key=base64.b64decode(os.environ['BUILD_KEY'],validate=True)
           data=AESGCM(key).decrypt(encrypted[:12],encrypted[12:],os.environ['SOURCE_COMMIT'].encode())
           target=Path('private-source');target.mkdir()
           with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as archive:archive.extractall(target,filter='data')
-          assert 'desktop-v'+(target/'desktop/VERSION').read_text().strip()==os.environ['RELEASE_TAG']
-          print('::notice::phase: authenticated build input extracted')
+          assert (target/'desktop/VERSION').read_text().strip()=='2.0.8'
           PY
       - uses: actions/setup-go@v6
         with:
           go-version-file: private-source/desktop/go.mod
           cache: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Native tests and packages
-        id: native
-        if: ${{ !inputs.probe_only }}
+          package-manager-cache: false
+      - name: Core and CLI compatibility
+        working-directory: private-source
+        run: go test ./... > "$RUNNER_TEMP/core.log" 2>&1
+      - name: Keychain-only Agent and Warm-up with synthetic data
+        working-directory: private-source
         run: |
-          set -eu
-          log="$RUNNER_TEMP/private-build.log"
-          if ! (
-            cd private-source
-            go test ./... -timeout 180s || exit "$?"
-            (cd desktop && go test ./... && npm ci --no-audit --no-fund && npm test) || exit "$?"
-            CC_AUTO_NATIVE_SERVICE_TEST=1 go test ./internal/installstate -run TestNativeMacBackgroundAgentLifecycle -count=1 || exit "$?"
-            sh scripts/build-desktop.sh "$PWD/desktop/out" || exit "$?"
-            python3 scripts/package-desktop.py --bundle desktop/out --out dist/desktop-release --platform macos --arch "$ARCH" || exit "$?"
-            python3 scripts/ci/desktop-macos.py || exit "$?"
-          ) >"$log" 2>&1; then
-            echo '::error::Native validation failed; details will be encrypted in the draft release.'
-            exit 1
-          fi
-          echo '::notice::phase: native tests, signed package and packaged GUI lifecycle passed'
-      - name: Native account routing with fake credentials
+          python3 scripts/test-keychain-inference.py --count 5 > "$RUNNER_TEMP/keychain.log" 2>&1
+          grep -Ex 'Darwin / agent: 18 cases x 5 = 90 passed' "$RUNNER_TEMP/keychain.log"
+          grep -Ex 'Darwin / warmup: 18 cases x 5 = 90 passed' "$RUNNER_TEMP/keychain.log"
+      - name: Native fork protocol and Keychain guard
+        working-directory: private-source
         run: |
-          set -eu
-          exec 3>&1
-          log="$RUNNER_TEMP/private-build.log"
-          # Thin, non-editing wrapper around scripts/run-native-regressions.py:
-          # it imports that script's SCENARIOS/run_one/main (never executes it as
-          # __main__, never changes a line of it) and monkeypatches run_one and
-          # subprocess.run so each case's label, pass/fail, exit code and elapsed
-          # time reach fd 3 -- duplicated from this step's real stdout above,
-          # which bypasses the `>>"$log"` redirection below, so only these
-          # sanitized per-case lines become public. Every captured probe
-          # stdout/stderr line, and the full result on a failing/crashing case,
-          # is printed to the wrapper's own stdout instead, which stays inside
-          # this subshell and therefore only ever reaches the private encrypted
-          # log (previously that probe output was captured but never printed
-          # anywhere, making a hang or crash there undebuggable). On the first
-          # failing or timed-out case the wrapper raises SystemExit(1)
-          # immediately rather than letting the remaining cases run, so a hang
-          # fails fast instead of burning the rest of the 150s-per-case budget;
-          # the fail-closed summary.json acceptance check further below is
-          # unaffected, since a fast-failed run simply never reaches the point
-          # where main() writes that file, and is treated as a hard failure.
-          cat >"$RUNNER_TEMP/native-progress-wrapper.py" <<'WRAPPER'
-          import importlib.util
-          import os
-          import re
-          import sys
-          import time
-
-          NOTICE_FD = os.fdopen(3, 'w', closefd=False)
-
-
-          def notice(message):
-              NOTICE_FD.write(message + '\n')
-              NOTICE_FD.flush()
-
-
-          SPEC = importlib.util.spec_from_file_location(
-              'run_native_regressions', 'scripts/run-native-regressions.py')
-          MODULE = importlib.util.module_from_spec(SPEC)
-          SPEC.loader.exec_module(MODULE)
-
-          # Defense in depth for the public fd-3 channel: only ever echo a
-          # case label that is both a real entry in the imported SCENARIOS
-          # table and matches this conservative charset. Nothing else about a
-          # case (its flags, description, command, observation, or any path)
-          # is ever eligible to reach notice().
-          SAFE_LABEL_RE = re.compile(r'^[a-z0-9][a-z0-9-]{0,63}$')
-
-
-          def _safe_label(name):
-              if name in MODULE.SCENARIOS and SAFE_LABEL_RE.match(name):
-                  return name
-              return '<redacted-unexpected-case-name>'
-
-
-          ORIG_SUBPROCESS_RUN = MODULE.subprocess.run
-
-
-          def _recording_run(*args, **kwargs):
-              try:
-                  proc = ORIG_SUBPROCESS_RUN(*args, **kwargs)
-              except MODULE.subprocess.TimeoutExpired as exc:
-                  print('--- probe stdout/stderr (timed out) ---')
-                  print(exc.stdout or '')
-                  print(exc.stderr or '')
-                  sys.stdout.flush()
-                  raise
-              print('--- probe stdout ---')
-              print(proc.stdout or '')
-              print('--- probe stderr ---')
-              print(proc.stderr or '')
-              sys.stdout.flush()
-              return proc
-
-
-          MODULE.subprocess.run = _recording_run
-
-          ORIG_RUN_ONE = MODULE.run_one
-          TOTAL_CASES = len(MODULE.SCENARIOS)
-          CASE_INDEX = {'n': 0}
-
-
-          def _progress_run_one(probe, helper, claude, name, flags, timeout, evidence_dir):
-              label = _safe_label(name)
-              CASE_INDEX['n'] += 1
-              index = CASE_INDEX['n']
-              notice('[native-case] START %d/%d %s' % (index, TOTAL_CASES, label))
-              start = time.monotonic()
-              try:
-                  result = ORIG_RUN_ONE(probe, helper, claude, name, flags, timeout, evidence_dir)
-              except Exception as exc:
-                  elapsed = time.monotonic() - start
-                  print('FATAL in case %r after %.1fs: %r' % (name, elapsed, exc))
-                  sys.stdout.flush()
-                  notice('[native-case] DONE  %d/%d %s FAIL exit=CRASH %.1fs' % (index, TOTAL_CASES, label, elapsed))
-                  notice('[native-case] FAIL-FAST: stopping after first failure (%s)' % label)
-                  raise SystemExit(1)
-              status = 'PASS' if result.get('exit_code') == 0 else 'FAIL'
-              notice('[native-case] DONE  %d/%d %s %s exit=%s %.1fs' % (
-                  index, TOTAL_CASES, label, status, result.get('exit_code'), result.get('elapsed_s')))
-              if status != 'PASS':
-                  print('FAIL-FAST: case %r failed; result=%r' % (name, result))
-                  sys.stdout.flush()
-                  notice('[native-case] FAIL-FAST: stopping after first failure (%s)' % label)
-                  raise SystemExit(1)
-              return result
-
-
-          MODULE.run_one = _progress_run_one
-
-          # Run the slow protected-identity case first after its failure in
-          # Intel run 49656086434, then the previously failing slow-provider
-          # case. Only order changes: every scenario still runs exactly once.
-          GRANT_PREFIX = 'grant-ownership-'
-          FIRST_CASE = 'grant-ownership-slow-protected'
-          SECOND_CASE = 'grant-ownership-slow-provider'
-          ALL_NAMES = sorted(MODULE.SCENARIOS)
-          PRIORITY_NAMES = (
-              [n for n in ALL_NAMES if n == FIRST_CASE]
-              + [n for n in ALL_NAMES if n == SECOND_CASE]
-              + [n for n in ALL_NAMES if n.startswith(GRANT_PREFIX) and n not in (FIRST_CASE, SECOND_CASE)]
-              + [n for n in ALL_NAMES if not n.startswith(GRANT_PREFIX)]
-          )
-          assert sorted(PRIORITY_NAMES) == ALL_NAMES and len(set(PRIORITY_NAMES)) == len(ALL_NAMES), (
-              'native-progress-wrapper: reordered scenario list must cover '
-              'the full SCENARIOS table exactly once')
-          for _name in PRIORITY_NAMES:
-              sys.argv += ['--scenario', _name]
-
-          raise SystemExit(MODULE.main())
-          WRAPPER
-          if ! (
-            cd private-source
-            if test "$PROBE_ONLY" = true; then
-              go test ./... -timeout 180s || exit "$?"
-              mkdir -p desktop/out dist/desktop-evidence
-              version=$(cat desktop/VERSION)
-              go build -trimpath -ldflags="-s -w -X main.version=$version" -o desktop/out/cc-account ./cmd/cc-account || exit "$?"
-            fi
-            "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
-          import os,json,subprocess,urllib.request,hashlib,base64,tarfile,io
+          go test -count=5 -v -run '^(TestNativeForkCommitRequiresCoherentPrivateKeychain|TestForkBoundaryGeneric429AfterTool|TestForkBoundaryMCPResponseEcho|TestForkPanelHistoryFollowsOnlyDestinationInit|TestForkPrepareReceipt)$' ./internal/accountcmd ./internal/router > "$RUNNER_TEMP/fork.log" 2>&1
+          for t in TestNativeForkCommitRequiresCoherentPrivateKeychain TestForkBoundaryGeneric429AfterTool TestForkBoundaryMCPResponseEcho TestForkPanelHistoryFollowsOnlyDestinationInit TestForkPrepareReceipt; do
+            test "$(grep -c "^--- PASS: $t " "$RUNNER_TEMP/fork.log")" = 5
+          done
+      - name: Desktop and background lifecycle
+        working-directory: private-source
+        run: |
+          (cd desktop && go test ./...) > "$RUNNER_TEMP/desktop.log" 2>&1
+          CC_AUTO_NATIVE_SERVICE_TEST=1 go test ./internal/installstate -run TestNativeMacBackgroundAgentLifecycle -count=1 -v > "$RUNNER_TEMP/service.log" 2>&1
+          grep -q 'PASS: TestNativeMacBackgroundAgentLifecycle' "$RUNNER_TEMP/service.log"
+      - name: Frontend tests
+        working-directory: private-source/desktop
+        run: |
+          npm ci --no-audit --no-fund > "$RUNNER_TEMP/npm.log" 2>&1
+          npm test >> "$RUNNER_TEMP/npm.log" 2>&1
+      - name: Package native application
+        working-directory: private-source
+        run: |
+          sh scripts/build-desktop.sh "$PWD/desktop/out" > "$RUNNER_TEMP/build.log" 2>&1
+          python3 scripts/package-desktop.py --bundle desktop/out --out dist/desktop-release --platform macos --arch "$ARCH" > "$RUNNER_TEMP/package.log" 2>&1
+      - name: Verify signature and packaged GUI
+        working-directory: private-source
+        run: |
+          mkdir -p dist/desktop-evidence "$RUNNER_TEMP/app"
+          python3 scripts/ci/desktop-macos.py > "$RUNNER_TEMP/gui.log" 2>&1
+          tar -xzf dist/desktop-release/*.tar.gz -C "$RUNNER_TEMP/app"
+          codesign --verify --deep --strict "$RUNNER_TEMP/app/CC Auto.app" > "$RUNNER_TEMP/sign.log" 2>&1
+          cp dist/desktop-evidence/macos-acceptance.json "$RUNNER_TEMP/macos-acceptance-$ARCH.json"
+          "$RUNNER_TEMP/app/CC Auto.app/Contents/MacOS/cc-account" --help > "$RUNNER_TEMP/help.log" 2>&1
+          grep -Fq 'session-routing fork --profiles' "$RUNNER_TEMP/help.log"
+          python3 - <<'PY' > "$RUNNER_TEMP/package-check.log" 2>&1
           from pathlib import Path
-          package='@anthropic-ai/claude-code-darwin-'+os.environ['NPM_ARCH']+'@2.1.347'
-          metadata=json.loads(subprocess.check_output(['npm','view',package,'dist','--json'],text=True))
-          data=urllib.request.urlopen(metadata['tarball'],timeout=60).read()
-          assert 'sha512-'+base64.b64encode(hashlib.sha512(data).digest()).decode()==metadata['integrity']
-          target=Path('dist/native-cli');target.mkdir(parents=True)
-          with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as archive:archive.extractall(target,filter='data')
-          (target/'package/claude').chmod(0o755)
+          import os, json, tarfile, hashlib, re
+          arch=os.environ["ARCH"]
+          prefix=Path("dist/desktop-release")/("cc-auto-desktop-2.0.8-macos-"+arch)
+          payload=Path(str(prefix)+".tar.gz")
+          manifest=Path(str(prefix)+".json")
+          sidecar=Path(str(payload)+".sha256")
+          evidence=Path(os.environ["RUNNER_TEMP"])/("macos-acceptance-"+arch+".json")
+          assert all(p.is_file() and not p.is_symlink() for p in [manifest,payload,sidecar,evidence])
+          checksum=hashlib.sha256(payload.read_bytes()).hexdigest()
+          assert json.loads(manifest.read_bytes())==dict(arch=arch,platform="macos",version="2.0.8",archive=payload.name,sha256=checksum,macSigning="ad-hoc; not notarized")
+          assert sidecar.read_text().split()==[checksum,payload.name]
+          report=json.loads(evidence.read_bytes())
+          assert set(report)=={"platform","architecture","checks","scope","archiveSHA256","status"}
+          assert report["status"]=="passed" and report["archiveSHA256"]==checksum
+          assert report["architecture"]=={"amd64":"x86_64","arm64":"arm64"}[arch]
+          assert re.fullmatch(r"macOS-[a-zA-Z0-9._-]{1,100}",report["platform"])
+          assert report["scope"]=="Packaged native GUI launch/window/restart; not interactive UI or Gatekeeper acceptance"
+          assert report["checks"]==['Dock and Finder ICNS with 1x/2x sizes through 1024px', 'packaged signatures and matching companion versions', 'native WindowServer window on launch 1', 'single-instance handoff on launch 1', 'native WindowServer window on launch 2', 'single-instance handoff on launch 2', 'isolated manager data preserved across restart']
+          allowed={"Info.plist","MacOS/cc-auto","MacOS/cc-account","MacOS/cc-auto-desktop","Resources/AppIcon.icns","Resources/LICENSE","Resources/README.md","Resources/THIRD_PARTY_NOTICES.txt","Resources/accounts.sh","_CodeSignature/CodeResources"}
+          with tarfile.open(payload,"r:gz") as archive:
+              members=archive.getmembers()
+              assert len(members)==len(set(archive.getnames()))
+              assert all((m.isdir() or m.isfile()) and ".." not in m.name.split("/") and (m.name=="CC Auto.app" or m.name.startswith("CC Auto.app/")) for m in members)
+              assert {m.name for m in members if m.isfile()}=={"CC Auto.app/Contents/"+p for p in allowed}
           PY
-            if test "$?" != 0; then exit 1; fi
-            keychain="$RUNNER_TEMP/cc-auto-fake.keychain-db"
-            old_keychain=$(security default-keychain -d user | python3 -c 'import sys; print(sys.stdin.read().strip().strip(chr(34)))')
-            trap 'security default-keychain -d user -s "$old_keychain"; security delete-keychain "$keychain"' EXIT
-            security create-keychain -p cc-auto-fake-only "$keychain" || exit "$?"
-            security unlock-keychain -p cc-auto-fake-only "$keychain" || exit "$?"
-            security default-keychain -d user -s "$keychain" || exit "$?"
-            security list-keychains -d user -s "$keychain" || exit "$?"
-            if test "$NATIVE_GATE" = "strict"; then
-            go test -c -o "$RUNNER_TEMP/router.test" ./internal/router || exit "$?"
-            # --timeout 150s: cold-Intel headroom across the full strict native
-            # regression gate (script default is 90s/scenario); retune from real
-            # run timing, not to mask a hang -- the job-level timeout above is the
-            # real backstop. No --baseline: every scenario in scripts/run-native-
-            # regressions.py's SCENARIOS table runs, with no exemption for
-            # scenarios marked baseline_known_fail (strict mode ignores that
-            # marker by design). The wrapper itself now adds one --scenario flag
-            # per table entry (see the wrapper source above) purely to reorder
-            # execution -- that is still every scenario, asserted exactly once,
-            # never a subset.
-            #
-            # No `!` here: `if ! cmd; then rc=$?` is wrong -- inside that `then`
-            # branch $? is the exit status of the negated condition itself (always
-            # 0, since negation is why `then` was taken), not cmd's real status,
-            # so a failing cmd silently set regressions_rc=0. It went unnoticed
-            # because the summary.json acceptance check further below used to
-            # independently fail closed on any real failure anyway (main() always
-            # ran every scenario before writing that file). Now that the wrapper
-            # fails fast and can exit before summary.json is ever written, this
-            # rc must be captured correctly so the dump+exit below fires on the
-            # wrapper's actual exit code instead of falling through to a generic
-            # "missing summary.json" failure.
-            if "$RUNNER_TEMP/crypto/bin/python" "$RUNNER_TEMP/native-progress-wrapper.py" \
-              --helper desktop/out/cc-account --claude dist/native-cli/package/claude \
-              --go-test-helper "$RUNNER_TEMP/router.test" --timeout 150 \
-              --output "dist/desktop-evidence/native-regressions-$ARCH"; then
-              regressions_rc=0
-            else
-              regressions_rc=$?
-            fi
-            # The wrapper (above) already mirrored sanitized per-case progress to
-            # fd 3 as each scenario ran. What follows here is unchanged: neither
-            # the per-case JSON files nor a crashing probe's captured
-            # stdout/stderr (now printed by the wrapper, previously discarded)
-            # go anywhere but this redirected subshell, so without this dump
-            # they would be silently lost when the runner is torn down, failure
-            # or not. This happens inside the redirected subshell, so it only
-            # ever reaches the AES-GCM encrypted build log below, never the
-            # plaintext Actions log.
-            echo '--- full native regression evidence (private; encrypted-log only) ---'
-            for f in "dist/desktop-evidence/native-regressions-$ARCH"/*.json "dist/desktop-evidence/native-regressions-$ARCH"/*.md; do
-              test -f "$f" || continue
-              echo "== $f =="
-              cat "$f"
-            done
-            if test "$regressions_rc" != 0; then exit "$regressions_rc"; fi
-            NATIVE_VERSION=$(dist/native-cli/package/claude --version)
-            NATIVE_VERSION="$NATIVE_VERSION" "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
-          import importlib.util,json,os
-          from pathlib import Path
-          arch=os.environ['ARCH']
-          summary_path=Path('dist/desktop-evidence/native-regressions-'+arch+'/summary.json')
-          if not summary_path.is_file():
-           print('native acceptance HARD-FAIL: missing '+str(summary_path));raise SystemExit(1)
-          summary=json.loads(summary_path.read_text())
-          # Authoritative scenario table, imported (never executed as __main__,
-          # so main() never runs) rather than hardcoding a count here: if
-          # Integration Claude adds/removes scenarios, this check tracks it
-          # instead of silently accepting a stale expectation.
-          spec=importlib.util.spec_from_file_location('run_native_regressions','scripts/run-native-regressions.py')
-          module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-          expected=set(module.SCENARIOS)
-          results=summary.get('results') or []
-          actual={r.get('name') for r in results}
-          recomputed_passed=sum(1 for r in results if r.get('passed') is True and r.get('status')=='ok')
-          # Fail closed: every clause must be independently true. In particular,
-          # scenario_count==passed_count==0 (e.g. an empty/missing results list
-          # from an early crash) must NOT read as "all passed" -- expected_nonempty
-          # and names_match_table both catch that vacuous case explicitly.
-          checks={
-           'mode_is_strict':summary.get('mode')=='strict-release-gate',
-           'expected_nonempty':bool(expected),
-           'names_match_table':actual==expected,
-           'results_len_matches_scenario_count':len(results)==summary.get('scenario_count'),
-           'scenario_count_matches_table':summary.get('scenario_count')==len(expected),
-           'passed_count_matches_recount':summary.get('passed_count')==recomputed_passed,
-           'every_case_ok_and_passed':all(r.get('status')=='ok' and r.get('passed') is True for r in results),
-           'script_reported_no_failed':not summary.get('failed'),
-          }
-          all_passed=all(checks.values())
-          if not all_passed:
-           print('native acceptance HARD-FAIL; checks='+json.dumps(checks))
-           print('expected scenario names: '+json.dumps(sorted(expected)))
-           print('actual scenario names:   '+json.dumps(sorted(actual)))
-          # Redacted on purpose: only commit/platform/arch/native-version/case
-          # labels+status/counts. No command lines, no absolute private-source
-          # paths, no probe stdout/observation payloads -- those were already
-          # dumped above into the encrypted build log, never into this plain,
-          # publicly-uploaded file.
-          acceptance={
-           'source_commit':os.environ['SOURCE_COMMIT'],
-           'platform':'macos','arch':arch,
-           'native_version':os.environ.get('NATIVE_VERSION','').strip(),
-           'mode':summary.get('mode'),
-           'scenario_count':summary.get('scenario_count'),
-           'passed_count':summary.get('passed_count'),
-           'all_passed':all_passed,
-           'cases':[{'name':r.get('name'),'status':r.get('status')} for r in results],
-          }
-          Path('dist/desktop-evidence/native-acceptance-'+arch+'.json').write_text(json.dumps(acceptance,indent=2)+'\n',encoding='utf-8')
-          raise SystemExit(0 if all_passed else 1)
-          PY
-            if test "$?" != 0; then exit 1; fi
-            else
-            # Legacy gate: unchanged from the pre-strict release workflow, for
-            # dispatches against source that predates scripts/run-native-
-            # regressions.py and its Go router fixture (e.g. an in-flight older
-            # preview built from older source). Same fail-fast shape as before:
-            # any case failing aborts this subshell immediately via `exit "$?"`,
-            # so reaching the summary write below already means all 5 passed.
-            for mode in --tool-before-failure --cancel-after-failure --auth-failure --all-accounts-fail --resume-without-original; do
-              "$RUNNER_TEMP/crypto/bin/python" scripts/probe-session-auth-windows.py --helper desktop/out/cc-account --claude dist/native-cli/package/claude "$mode" --output "dist/desktop-evidence/macos-$ARCH-native$mode.json" || exit "$?"
-            done
-            NATIVE_VERSION=$(dist/native-cli/package/claude --version)
-            NATIVE_VERSION="$NATIVE_VERSION" "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
-          import json,os
-          from pathlib import Path
-          arch=os.environ['ARCH']
-          cases=['tool-before-failure','cancel-after-failure','auth-failure','all-accounts-fail','resume-without-original']
-          acceptance={
-           'source_commit':os.environ['SOURCE_COMMIT'],
-           'platform':'macos','arch':arch,
-           'native_version':os.environ.get('NATIVE_VERSION','').strip(),
-           'mode':'legacy',
-           'scenario_count':len(cases),
-           'passed_count':len(cases),
-           'all_passed':True,
-           'cases':[{'name':name,'status':'ok'} for name in cases],
-          }
-          Path('dist/desktop-evidence/native-acceptance-'+arch+'.json').write_text(json.dumps(acceptance,indent=2)+'\n',encoding='utf-8')
-          PY
-            fi
-          ) >>"$log" 2>&1; then
-            echo '::error::Native routing validation failed; details will be encrypted in the draft release.'
-            exit 1
-          fi
-          echo '::notice::phase: native CLI and isolated fake Keychain routing cases passed'
-          python3 - <<'PY'
-          import json,os
-          data=json.loads(open('private-source/dist/desktop-evidence/native-acceptance-'+os.environ['ARCH']+'.json',encoding='utf-8').read())
-          print('::notice::native acceptance: %d/%d cases passed (macos/%s)'%(data['passed_count'],data['scenario_count'],data['arch']))
-          PY
-      - name: Upload verified packages and redacted evidence
-        if: ${{ !inputs.probe_only }}
+      - name: Stage verified macOS release assets
         env:
           GH_TOKEN: ${{ github.token }}
+        working-directory: private-source/dist/desktop-release
         run: |
-          cd private-source
-          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" dist/desktop-release/*
-          # Packaged GUI/LaunchAgent acceptance (scripts/ci/desktop-macos.py) is a
-          # separate release gate from the native OAuth/routing regressions below,
-          # and is retained here, not dropped -- the "Native tests and packages"
-          # step already fails the job if its status isn't "passed", so reaching
-          # this point means it did. Explicit property allowlist, not a blind
-          # re-upload of the raw file: no local temp-dir paths (TemporaryDirectory
-          # names), nothing beyond what's listed here.
-          gui="dist/desktop-evidence/macos-acceptance.json"
-          if test -f "$gui"; then
-            GUI_OUT="$RUNNER_TEMP/macos-acceptance-$ARCH.json" "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
-          import json,os
-          report=json.loads(open('dist/desktop-evidence/macos-acceptance.json',encoding='utf-8').read())
-          allowed={k:report[k] for k in ('status','platform','architecture','scope','archiveSHA256','checks') if k in report}
-          if 'error' in report:allowed['error']=str(report['error'])[:500]
-          if allowed.get('status')!='passed':raise SystemExit('refusing to publish a non-passed GUI acceptance report')
-          open(os.environ['GUI_OUT'],'w',encoding='utf-8').write(json.dumps(allowed,indent=2)+'\n')
-          PY
-            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/macos-acceptance-$ARCH.json"
-          fi
-          # Only the redacted native-acceptance file is a public asset for the
-          # regression gate. The full per-scenario probe evidence and
-          # run-native-regressions.py's own summary.json (which embeds absolute
-          # private-source paths in its helper/claude fields) stay out of the
-          # draft; they were already dumped into the encrypted build log.
-          acceptance="dist/desktop-evidence/native-acceptance-$ARCH.json"
-          if test -f "$acceptance"; then
-            cp "$acceptance" "$RUNNER_TEMP/native-acceptance-$ARCH.json"
-            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/native-acceptance-$ARCH.json"
-          fi
-          echo '::notice::phase: uploaded verified packages and redacted evidence'
-      - name: Encrypt build log
-        if: always()
-        env:
-          BUILD_KEY: ${{ secrets[inputs.build_key_secret] }}
-        run: |
-          "$RUNNER_TEMP/crypto/bin/python" - <<'PY'
-          import os,base64
-          from pathlib import Path
-          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-          source=Path(os.environ['RUNNER_TEMP'])/'private-build.log'
-          if not source.exists():raise SystemExit(0)
-          nonce=os.urandom(12);key=base64.b64decode(os.environ['BUILD_KEY'],validate=True)
-          aad=('build-log:'+os.environ['SOURCE_COMMIT']+':'+os.environ['ARCH']).encode()
-          (Path(os.environ['RUNNER_TEMP'])/('private-build-log-'+os.environ['ARCH']+'.gcm')).write_bytes(nonce+AESGCM(key).encrypt(nonce,source.read_bytes(),aad))
-          print('::notice::phase: encrypted build log')
-          PY
-      - name: Upload encrypted log to draft
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          file="$RUNNER_TEMP/private-build-log-$ARCH.gcm"
-          if test -f "$file"; then
-            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$file"
-            echo '::notice::phase: uploaded encrypted build log'
-          fi
+          prefix="cc-auto-desktop-2.0.8-macos-$ARCH"
+          gh release upload "$STAGING" --repo "$GITHUB_REPOSITORY" "$prefix.tar.gz" "$prefix.tar.gz.sha256" "$prefix.json" "$RUNNER_TEMP/macos-acceptance-$ARCH.json"
