@@ -1,21 +1,31 @@
 # CC Auto APT archive
 
-## Desktop 2.0.7 — VS Code activity and background tasks
+## Desktop 2.0.8 — Optional conversation copies in VS Code
 
-[Download the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.7)
+[Download the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.8)
 for Windows x64, Ubuntu 24.04+ amd64, or macOS 15+ Intel and Apple Silicon.
 
-CC Auto rechecks the current sign-in after the computer wakes. A child task
-finishing or a repeated result no longer makes an active conversation appear
-idle. The session list and timeline now show outstanding background tasks.
-New chats still use the configured routing policy. Existing conversations
-keep the account and organization that own their history.
+Existing conversations keep their original sign-in by default. With a compatible
+Claude Code extension, you can opt in to copies between approved profiles.
+Each copy receives a new session ID. Earlier messages, attachments, tool calls
+and results may be visible to the destination organization's administrators.
+Only approve profiles allowed to share this history in both directions.
 
-Run `cc-account session-routing inspect <UUID> --aliases` on the machine
-running Claude to check which local profiles match the original account
-and organization.
+After upgrading, replace `a,b` with two approved profile names on the
+machine running Claude. Use these commands to enable automatic copies
+in the same Claude Code tab and check that the mode is `native_fork`.
 
-The signed APT package is `cc-auto-desktop` version `2.0.7-1`.
+```sh
+cc-account session-routing fork --profiles a,b --acknowledge-history-transfer
+cc-account session-routing status
+```
+
+Finish active work, quit CC Auto from the tray, reopen it and reload your
+VS Code window once. If a turn hits a quota limit, wait for outstanding tools
+to finish and send the next message. Failed prompts and commands are never
+automatically replayed. To stop future copies, run `cc-account session-routing disable`.
+
+The signed APT package is `cc-auto-desktop` version `2.0.8-1`.
 The separate stable CLI package `cc-auto` remains at 1.5.3.
 
 To upgrade an existing Ubuntu installation, run the following commands.

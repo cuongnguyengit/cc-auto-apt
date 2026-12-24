@@ -21,6 +21,38 @@ using your routing settings. The usage hooks may read local Claude Code session
 files to record token counts, timestamps, profile and model names, and session
 identifiers. That local usage ledger does not store prompt or response text.
 
+## Optional VS Code conversation copies
+
+With full setup and a compatible Claude Code extension, you can approve
+automatic conversation copies between specific profiles. The default
+`automatic` mode keeps existing VS Code conversations with their original
+account and organization. Installing an update does not enable copies.
+
+To grant permission, you must select profiles and explicitly acknowledge
+history transfer with `cc-account session-routing fork --profiles a,b --acknowledge-history-transfer`.
+Replace `a,b` with the profiles you approve. This setting applies across
+eligible projects managed by this installation. CC Auto stores the approved
+profile names and identifiers derived from the account and organization
+locally to detect a change of identity.
+
+On the next message you type after a routing change or a confirmed quota
+rejection, Claude Code can create a new local session with a new UUID in
+the same VS Code tab. CC Auto reads and compares the original and copied
+conversation files and restores the visible history to the panel. Claude
+Code may send earlier messages, code, attachments, tool arguments and
+results to Anthropic using the destination account. **Administrators of the
+destination organization may be able to read this history.** Approve only
+accounts authorized to receive it in both directions.
+
+The original and copied conversations remain in Claude Code's local session
+storage. Local `/usage` entries or an unused copy may remain after preparation.
+Use `cc-account session-routing disable` to revoke future transfers. This
+does not erase existing copies or withdraw data already sent. Manage saved
+conversations through Claude Code and consult the destination organization's
+retention policy for data sent under its account.
+
+## Sign-in health and optional services
+
 Sign-in health reads local sign-in data to check access expiry and the presence
 of renewal information. CC Auto records status changes in `auth-health.json`
 under the manager root, using a hash of the profile name. Records include
