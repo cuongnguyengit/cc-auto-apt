@@ -1,15 +1,22 @@
 # CC Auto APT archive
 
-## Desktop 2.0.8 — Optional conversation copies in VS Code
+## Desktop 2.0.9 — Keep a pinned chat on its account until the limit
 
-[Download the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.8)
+[Download the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.9)
 for Windows x64, Ubuntu 24.04+ amd64, or macOS 15+ Intel and Apple Silicon.
 
 Existing conversations keep their original sign-in by default. With a compatible
 Claude Code extension, you can opt in to copies between approved profiles.
-Each copy receives a new session ID. Earlier messages, attachments, tool calls
-and results may be visible to the destination organization's administrators.
-Only approve profiles allowed to share this history in both directions.
+With copies enabled, a pinned chat stays put until the account reaches its
+5-hour or 7-day limit or Claude confirms the limit. On the next message,
+after tools finish, CC Auto can move the chat to an eligible account and
+keep it pinned there. Unpin the chat to use the configured thresholds again.
+
+Each copy receives a new session ID. The destination organization's
+administrators may be able to see earlier messages, attachments, tool calls,
+results, work notes and readable thinking summaries. Only approve profiles
+allowed to share this history in both directions. See the [privacy policy](docs/privacy.md)
+for details and how to turn off notes and summaries.
 
 After upgrading, replace `a,b` with two approved profile names on the
 machine running Claude. Use these commands to enable automatic copies
@@ -20,12 +27,16 @@ cc-account session-routing fork --profiles a,b --acknowledge-history-transfer
 cc-account session-routing status
 ```
 
+To approve all currently eligible signed-in profiles, review
+`cc-account list --details` first, then substitute `--all` for `--profiles a,b`.
+New profiles and changes of account or organization require fresh approval.
+
 Finish active work, quit CC Auto from the tray, reopen it and reload your
 VS Code window once. If a turn hits a quota limit, wait for outstanding tools
 to finish and send the next message. Failed prompts and commands are never
 automatically replayed. To stop future copies, run `cc-account session-routing disable`.
 
-The signed APT package is `cc-auto-desktop` version `2.0.8-1`.
+The signed APT package is `cc-auto-desktop` version `2.0.9-1`.
 The separate stable CLI package `cc-auto` remains at 1.5.3.
 
 To upgrade an existing Ubuntu installation, run the following commands.

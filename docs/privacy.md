@@ -30,7 +30,10 @@ account and organization. Installing an update does not enable copies.
 
 To grant permission, you must select profiles and explicitly acknowledge
 history transfer with `cc-account session-routing fork --profiles a,b --acknowledge-history-transfer`.
-Replace `a,b` with the profiles you approve. This setting applies across
+Replace `a,b` with the profiles you approve. Alternatively, using
+`--all` instead of `--profiles a,b` approves all eligible signed-in
+routing profiles at that moment. New profiles and changes of identity
+require fresh approval. This setting applies across
 eligible projects managed by this installation. CC Auto stores the approved
 profile names and identifiers derived from the account and organization
 locally to detect a change of identity.
@@ -44,8 +47,14 @@ results to Anthropic using the destination account. **Administrators of the
 destination organization may be able to read this history.** Approve only
 accounts authorized to receive it in both directions.
 
+In eligible tabs, the history can also include short work notes and
+readable summaries of Claude's reasoning. These can be shared with the
+approved destination when a chat moves. Set `CC_AUTO_ISSUE_NOTES=off`
+to disable both, or set `"showThinkingSummaries": false` to disable
+summaries. Reload VS Code after changing these settings.
+
 The original and copied conversations remain in Claude Code's local session
-storage. Local `/usage` entries or an unused copy may remain after preparation.
+storage. Local `/effort` entries or an unused copy may remain after preparation.
 Use `cc-account session-routing disable` to revoke future transfers. This
 does not erase existing copies or withdraw data already sent. Manage saved
 conversations through Claude Code and consult the destination organization's
