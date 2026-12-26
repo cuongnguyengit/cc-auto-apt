@@ -72,8 +72,8 @@ jobs:
       - name: Native fork protocol and Keychain guard
         working-directory: private-source
         run: |
-          go test -count=5 -v -run '^(TestNativeForkCommitRequiresCoherentPrivateKeychain|TestForkBoundaryGeneric429AfterTool|TestForkBoundaryMCPResponseEcho|TestForkPanelHistoryFollowsOnlyDestinationInit|TestForkStreamPinFollowsEveryFork|TestForkStreamPinAfterExplicitRejection|TestForkStreamFailedCopyLeavesPinOnSource|TestNativeForkPinUntilRealLimit|TestIssueNotesAfterMove|TestForkPrepareReceipt)$' ./internal/accountcmd ./internal/router > "$RUNNER_TEMP/fork.log" 2>&1
-          for t in TestNativeForkCommitRequiresCoherentPrivateKeychain TestForkBoundaryGeneric429AfterTool TestForkBoundaryMCPResponseEcho TestForkPanelHistoryFollowsOnlyDestinationInit TestForkStreamPinFollowsEveryFork TestForkStreamPinAfterExplicitRejection TestForkStreamFailedCopyLeavesPinOnSource TestNativeForkPinUntilRealLimit TestIssueNotesAfterMove TestForkPrepareReceipt; do
+          go test -count=5 -v -run '^(TestNativeForkCommitRequiresCoherentPrivateKeychain|TestForkBoundaryGeneric429AfterTool|TestForkBoundaryMCPResponseEcho|TestForkPanelHistoryFollowsOnlyDestinationInit|TestNativeForkAllKeychainOnly|TestNativeForkRefreshKeychainOnly|TestIssueNotesSettings|TestForkPrepareReceipt)$' ./internal/accountcmd ./internal/router > "$RUNNER_TEMP/fork.log" 2>&1
+          for t in TestNativeForkCommitRequiresCoherentPrivateKeychain TestForkBoundaryGeneric429AfterTool TestForkBoundaryMCPResponseEcho TestForkPanelHistoryFollowsOnlyDestinationInit TestNativeForkAllKeychainOnly TestNativeForkRefreshKeychainOnly TestIssueNotesSettings TestForkPrepareReceipt; do
             test "$(grep -c "^--- PASS: $t " "$RUNNER_TEMP/fork.log")" = 5
           done
       - name: Desktop and background lifecycle
