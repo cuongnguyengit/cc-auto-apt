@@ -1,15 +1,15 @@
 # CC Auto APT archive
 
-## Desktop 2.0.10 — Repair Windows Remote and Tunnel settings
+## Desktop 2.0.11 — Keep more context when a chat moves
 
-[Download the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.10)
+[Download the desktop release and checksums](https://github.com/cuongnguyengit/cc-auto-apt/releases/tag/desktop-v2.0.11)
 for Windows x64, Ubuntu 24.04+ amd64, or macOS 15+ Intel and Apple Silicon.
 
-Run `cc-auto doctor --vscode` in the Remote window's terminal. The report
-checks each detected VS Code Server separately from local VS Code. On
-Windows, `cc-auto install --remote-only` repairs missing settings on that
-host. A custom wrapper or configuration directory stays in place. Wait for
-active work to finish before reloading a Remote window.
+When an approved chat moves, CC Auto can bring up to 64,000 UTF-16 units
+of readable summaries in numbered parts. It retries Windows state reads
+during simultaneous hook starts. To skip these summaries, set
+`"showThinkingSummaries": false` in your Claude settings. To also disable
+work notes, set `CC_AUTO_ISSUE_NOTES=off`. Existing history stays intact.
 
 Existing conversations keep their original sign-in by default. With a compatible
 Claude Code extension, you can opt in to copies between approved profiles.
@@ -42,7 +42,7 @@ VS Code window once. If a turn hits a quota limit, wait for outstanding tools
 to finish and send the next message. Failed prompts and commands are never
 automatically replayed. To stop future copies, run `cc-account session-routing disable`.
 
-The signed APT package is `cc-auto-desktop` version `2.0.10-1`.
+The signed APT package is `cc-auto-desktop` version `2.0.11-1`.
 The separate stable CLI package `cc-auto` remains at 1.5.3.
 
 To upgrade an existing Ubuntu installation, run the following commands.

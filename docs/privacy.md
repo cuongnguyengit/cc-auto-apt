@@ -52,6 +52,10 @@ readable summaries of Claude's reasoning. These can be shared with the
 approved destination when a chat moves. Set `CC_AUTO_ISSUE_NOTES=off`
 to disable both, or set `"showThinkingSummaries": false` to disable
 summaries. Reload VS Code after changing these settings.
+CC Auto can prepare up to 64,000 UTF-16 units of readable summaries in
+numbered temporary files inside the private terminal directory. It removes
+them after delivery or on normal child exit. An interrupted process may
+leave files behind. Disabling summaries does not erase existing history.
 
 The original and copied conversations remain in Claude Code's local session
 storage. Local `/effort` entries or an unused copy may remain after preparation.
